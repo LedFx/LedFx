@@ -92,6 +92,51 @@ async def test_a_fader_keeps_its_range(v2_client: Client) -> None:
     assert one["control"]["sends_at_top"] == 127
 
 
+async def test_a_channel_of_a_desk(v2_client: Client) -> None:
+    control = {"type": "dmx", "universe": 0, "channel": 5}
+    fader = await created(v2_client, {**FADER, "control": control})
+    assert fader["control"] == control
+    one = f"{URL}/{fader['id']}"
+    another = {**control, "channel": 6}
+    resp = await v2_client.patch(one, json={"control": another})
+    assert (await resp.json())["control"] == another
+    # Another kind takes the place of the whole control.
+    for changed in (of_fader(sends_at_bottom=0, sends_at_top=1), control):
+        resp = await v2_client.patch(one, json={"control": changed})
+        assert resp.status == 200, await resp.text()
+        assert (await resp.json())["control"] == changed
+    for wrong in ({"channel": 0}, {"channel": 513}, {"universe": 64000}):
+        resp = await v2_client.patch(one, json={"control": {**control, **wrong}})
+        problem = await expect_problem(resp, 422, "validation")
+        assert problem["errors"][0]["loc"] == ["body", "control", *wrong]
+    resp = await v2_client.post(URL, json={"control": control, "action": SPEED})
+    assert resp.status == 201
+    resp = await v2_client.post(URL, json={"control": control, "action": SPEED})
+    await expect_problem(resp, 409, "conflict")
+
+
+async def test_a_light_says_that_a_desk_operates_it(v2_client: Client) -> None:
+    bird = f"/api/v2/virtuals/{IDS.bird}"
+    core = core_of(v2_client)
+
+    async def is_mapped() -> object:
+        return (await (await v2_client.get(bird)).json())["dmx_mapped"]
+
+    def tells_of_the_light() -> bool:
+        told = [call.args[0] for call in core.events.fire_event.call_args_list]
+        core.events.fire_event.reset_mock()
+        return IDS.bird in [getattr(event, "id", None) for event in told]
+
+    assert await is_mapped() is False
+    control = {"type": "dmx", "universe": 0, "channel": 5}
+    mapping = await created(v2_client, {"control": control, "action": SPEED})
+    assert await is_mapped() is True
+    assert tells_of_the_light()
+    await v2_client.delete(f"{URL}/{mapping['id']}")
+    assert await is_mapped() is False
+    assert tells_of_the_light()
+
+
 async def test_one_end_of_a_range(v2_client: Client) -> None:
     """The other one is that of the fader, or the usual one."""
     resp = await v2_client.post(

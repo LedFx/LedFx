@@ -12,6 +12,7 @@ export interface ClientMessages {
 	send_client_message: Schemas['SendClientMessage'];
 	subscribe_audio_level: Schemas['SubscribeAudioLevel'];
 	subscribe_changes: Schemas['SubscribeChanges'];
+	subscribe_controls: Schemas['SubscribeControls'];
 	subscribe_device_preview: Schemas['SubscribeDevicePreview'];
 	subscribe_dmx: Schemas['SubscribeDmx'];
 	subscribe_draft_preview: Schemas['SubscribeDraftPreview'];
@@ -29,6 +30,7 @@ export interface ServerMessages {
 	audio_level: Schemas['AudioLevel'];
 	changes: Schemas['Changes'];
 	client_messages: Schemas['ClientMessages'];
+	control_in_use: Schemas['ControlInUse'];
 	dmx: Schemas['Dmx'];
 	error: Schemas['Refused'];
 	hello: Schemas['Hello'];
@@ -40,7 +42,7 @@ export interface ServerMessages {
 	spectrum_bands: Schemas['SpectrumBands'];
 	virtual_diagnostics: Schemas['VirtualDiagnostics'];
 }
-export const SERVER_MESSAGES = ['audio_level', 'changes', 'client_messages', 'dmx', 'error', 'hello', 'log', 'ok', 'osc', 'song_part', 'sound_signals', 'spectrum_bands', 'virtual_diagnostics'] as const;
+export const SERVER_MESSAGES = ['audio_level', 'changes', 'client_messages', 'control_in_use', 'dmx', 'error', 'hello', 'log', 'ok', 'osc', 'song_part', 'sound_signals', 'spectrum_bands', 'virtual_diagnostics'] as const;
 
 /** The first byte of what LedFx sends as bytes, by its name. */
 export const BINARY_KINDS = {
@@ -65,6 +67,7 @@ export const OPENS = {
 	join_clients: ['client_messages'],
 	subscribe_audio_level: ['audio_level'],
 	subscribe_changes: ['changes'],
+	subscribe_controls: ['control_in_use'],
 	subscribe_device_preview: ['PreviewFrame'],
 	subscribe_dmx: ['dmx'],
 	subscribe_draft_preview: ['PreviewFrame'],

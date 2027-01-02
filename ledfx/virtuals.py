@@ -4613,6 +4613,7 @@ class VirtualManager:
         if virtual.is_dmx_paused() == paused:
             return virtual
         virtual.set_dmx_paused(paused)
+        self._ledfx.venues.dmx_pause_changed(virtual)
         entry = virtual.entry
         if entry is not None:
             entry.dmx_paused = paused

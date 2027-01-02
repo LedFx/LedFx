@@ -1,6 +1,7 @@
 """The list of what buttons and faders do, for the integrations that hear them."""
 
 import asyncio
+import math
 from collections.abc import AsyncIterator
 from unittest.mock import MagicMock
 
@@ -21,7 +22,7 @@ from ledfx.controls.controls import Controls
 from ledfx.controls.mappings import (
     ControlMappingSettings,
     OscControl,
-    osc_key,
+    OscKey,
 )
 from ledfx.errors import InUse, NotFound, SafeMode
 from ledfx.events import Event, ResourceChangedEvent
@@ -59,7 +60,9 @@ async def ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
 async def send(
     ledfx: MagicMock, name: str, value: float | None, source: str = PHONE
 ) -> None:
-    ledfx.controls.heard(osc_key(name), value, last=None, source=source)
+    ledfx.controls.heard(
+        OscKey(name), value, last=None, quiet_for=math.inf, source=source
+    )
     await until(lambda: not ledfx.controls.is_working())
 
 
@@ -112,7 +115,7 @@ async def test_all_that_a_fader_does_has_one_range(ledfx: MagicMock) -> None:
     first = set_up(ledfx, "/fader", SPEED, sends_at_top=100)
     second = set_up(ledfx, "/fader", COUNT)
     other = set_up(ledfx, "/other", ALL_LIGHTS)
-    assert second.control.sends_at_top == 100
+    assert second.control == first.control
 
     change(
         ledfx, second, control={"type": "osc", "message": "/fader", "sends_at_top": 127}
@@ -164,7 +167,7 @@ async def test_a_fader_does_nothing_twice(ledfx: MagicMock) -> None:
 async def test_what_came_of_each(ledfx: MagicMock) -> None:
     speed = set_up(ledfx, "/fader", SPEED.model_copy(update={"effect_type": "scan"}))
     brightness = set_up(ledfx, "/fader", ALL_LIGHTS)
-    key = osc_key("/fader")
+    key = OscKey("/fader")
     assert ledfx.controls.state(key).result.outcome == Outcome.NOTHING
 
     await send(ledfx, "/fader", 0.5)
@@ -211,7 +214,9 @@ async def test_a_fader_that_moves_much_leaves_time_to_draw(
     monkeypatch.setattr(controls.asyncio, "sleep", sleep)
     monkeypatch.setattr(ledfx.settings, "update", moves)
     set_up(ledfx, "/fader", ALL_LIGHTS)
-    ledfx.controls.heard(osc_key("/fader"), 0.5, last=None, source=PHONE)
+    ledfx.controls.heard(
+        OscKey("/fader"), 0.5, last=None, quiet_for=math.inf, source=PHONE
+    )
     work = [task for task in asyncio.all_tasks() if task is not asyncio.current_task()]
     await asyncio.gather(*work)
     assert waited == [pytest.approx(0.02 * controls.WAIT_PER_STEP)]
@@ -229,7 +234,9 @@ async def test_faders_that_move_together_take_one_step(
         set_up(ledfx, name, action)
 
     def move(name: str, value: float) -> None:
-        ledfx.controls.heard(osc_key(name), value, last=None, source=PHONE)
+        ledfx.controls.heard(
+            OscKey(name), value, last=None, quiet_for=math.inf, source=PHONE
+        )
 
     for value in (0.1, 0.5, 1.0):
         move("/1", value)
@@ -341,7 +348,7 @@ async def test_what_a_mapping_is_for_can_be_deleted(ledfx: MagicMock) -> None:
     await send(ledfx, "/a", 1.0)
     await send(ledfx, "/d", 1.0)
     for name, why in (("/a", "light_not_found"), ("/d", "scene_not_found")):
-        result = ledfx.controls.state(osc_key(name)).result
+        result = ledfx.controls.state(OscKey(name)).result
         assert (result.outcome, key_of(result.why)) == (Outcome.FAILED, why)
     assert ledfx.controls.mappings() == [speed, brightness, everywhere, scene]
 

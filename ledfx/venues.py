@@ -52,7 +52,7 @@ from ledfx.names import NAME_IN_BODY, ensure_unique_name, name_and_id
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
-    from ledfx.virtuals import PadNotShown
+    from ledfx.virtuals import PadNotShown, Virtual
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -431,6 +431,28 @@ class VenueManager:
     def is_paused(self, venue_id: str) -> bool:
         venue = self._venues.get(venue_id)
         return venue is not None and venue.paused
+
+    def keep_dmx_off(self, virtual: Virtual) -> bool:
+        """Whether the DMX input is kept off the virtual, or off a venue of it."""
+        return virtual.is_dmx_paused() or any(
+            venue.paused and virtual.id in venue.virtual_ids
+            for venue in self._venues.values()
+        )
+
+    def dmx_pause_changed(self, virtual: Virtual) -> None:
+        """The virtual keeps DMX off from now on, or not any more: a pad that DMX
+        pressed shows on it, or doesn't."""
+        assert_loop_thread(self._ledfx.loop)
+        shown = self.shown_on(virtual.id)
+        # A DMX mapping that colors it lets go with the next frame, and then the pad
+        # shows if it may.
+        if shown is None or virtual.gets_color_from_dmx:
+            return
+        if self.pad_for(virtual.id) is not None:
+            virtual.set_color_override(shown)
+        elif virtual.color_override == shown:
+            virtual.clear_color_override()
+        self._ledfx.virtuals.follow_pads()
 
     def pad_or_raise(
         self,

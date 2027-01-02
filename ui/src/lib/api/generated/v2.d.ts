@@ -394,8 +394,8 @@ export interface paths {
         put?: never;
         /**
          * Have a button or a fader do something.
-         * @description GET /integrations/{integration_id}/osc lists the OSC messages that come. A button
-         *     does one thing. A fader can have several mappings, each for another virtual, setting
+         * @description The message subscribe_controls of the websocket finds the one that somebody uses. A
+         *     button does one thing. A fader can have several mappings, each for another virtual, setting
          *     or effect. What can't be beside the one that is there is a 409.
          */
         post: operations["create_control_mapping"];
@@ -4993,7 +4993,8 @@ export interface components {
              * @default true
              */
             active?: boolean;
-            control: WithRequired<components["schemas"]["OscControl"], "type" | "message" | "sends_at_bottom" | "sends_at_top">;
+            /** Control */
+            control: components["schemas"]["OscControl"] | components["schemas"]["DmxControl"];
             /** ID */
             id: string;
         };
@@ -5009,8 +5010,11 @@ export interface components {
             action: components["schemas"]["StartScene"] | components["schemas"]["StartPlaylist"] | components["schemas"]["NextScene"] | components["schemas"]["StopPlaylist"] | components["schemas"]["LightsOff"] | components["schemas"]["PressPad"] | components["schemas"]["Brightness"] | components["schemas"]["EffectSlider"];
             /** Active */
             active?: boolean;
-            /** @description The button or the fader. What a fader sends at its bottom and top is the same for all its mappings: leave it out to keep it, and a change is one for all of them */
-            control: components["schemas"]["OscControl"];
+            /**
+             * Control
+             * @description The button or the fader: an OSC message, or a channel of DMX as from a lighting desk. What a fader sends over OSC at its bottom and top is the same for all its mappings: leave it out to keep it, and a change is one for all of them
+             */
+            control: components["schemas"]["OscControl"] | components["schemas"]["DmxControl"];
         };
         /**
          * ControlMappingBody
@@ -5024,8 +5028,11 @@ export interface components {
             action?: components["schemas"]["StartScene"] | components["schemas"]["StartPlaylist"] | components["schemas"]["NextScene"] | components["schemas"]["StopPlaylist"] | components["schemas"]["LightsOff"] | components["schemas"]["PressPad"] | components["schemas"]["Brightness"] | components["schemas"]["EffectSlider"];
             /** Active */
             active?: boolean;
-            /** @description The button or the fader. What a fader sends at its bottom and top is the same for all its mappings: leave it out to keep it, and a change is one for all of them */
-            control?: components["schemas"]["OscControl"];
+            /**
+             * Control
+             * @description The button or the fader: an OSC message, or a channel of DMX as from a lighting desk. What a fader sends over OSC at its bottom and top is the same for all its mappings: leave it out to keep it, and a change is one for all of them
+             */
+            control?: components["schemas"]["OscControl"] | components["schemas"]["DmxControl"];
         };
         /**
          * CopyEffect
@@ -8108,6 +8115,24 @@ export interface components {
             };
             /** Propertyname */
             propertyName: string;
+        };
+        /**
+         * DmxControl
+         * @description A button or a fader that is a channel of DMX, wherever that comes from.
+         */
+        DmxControl: {
+            /** Channel */
+            channel: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "dmx";
+            /**
+             * Universe
+             * @description Its number, as a DMX input shows it. Some programs count from 1 what others count from 0
+             */
+            universe: number;
         };
         /**
          * DraftOnLight
@@ -19562,7 +19587,7 @@ export interface components {
         MappingDid: {
             /** Control mapping */
             control_mapping_id: string;
-            /** @description switched_off, when it is; nothing, when it did nothing yet, as with a button that was only let go; not_now, when it isn't for the effects that run now, or another mapping of the same fader goes first; done; or failed */
+            /** @description switched_off, when it is; nothing, when it did nothing yet, as with a button that was only let go; not_now, when it isn't for the effects that run now, another mapping of the same fader goes first, or its light keeps DMX off; done; or failed */
             outcome: components["schemas"]["Outcome"];
             /** @description Why it failed, or did nothing with the effects that run now */
             why: components["schemas"]["WhyNot"] | null;
@@ -20324,8 +20349,8 @@ export interface components {
              */
             sends_at_top?: number;
             /**
-             * Type
-             * @constant
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
             type: "osc";
         };

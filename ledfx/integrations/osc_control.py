@@ -11,6 +11,7 @@ which people send along with a report."""
 
 import asyncio
 import logging
+import math
 import socket
 import time
 from collections.abc import Awaitable, Coroutine, Iterator
@@ -23,7 +24,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import HIDDEN, X_REQUIRED, CoercedInt, InForms
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.controls.controls import ControlState
-from ledfx.controls.mappings import osc_key
+from ledfx.controls.mappings import OscKey
 from ledfx.events import Event, OscHeardEvent
 from ledfx.integrations import Integration, Status
 from ledfx.listening import open_tcp_port, open_udp_port, why_not_listening
@@ -184,11 +185,13 @@ class OSCControl(Integration):
             self._make_room()
         times = 1 if before is None else before.times + 1
         self._heard[message.name] = _Heard(message.value, now, datetime.now(UTC), times)
-        lately = before is not None and now - before.at < REPEATS_WITHIN
+        quiet_for = math.inf if before is None else now - before.at
+        lately = quiet_for < REPEATS_WITHIN
         self._ledfx.controls.heard(
-            osc_key(message.name),
+            OscKey(message.name),
             message.value,
             last=before.value if before is not None and lately else None,
+            quiet_for=quiet_for,
             source=self.id,
         )
 
@@ -198,7 +201,7 @@ class OSCControl(Integration):
         if len(self._heard) < MAX_KEPT:
             return
         is_set_up = self._ledfx.controls.is_set_up
-        oldest = next((n for n in self._heard if not is_set_up(osc_key(n))), None)
+        oldest = next((n for n in self._heard if not is_set_up(OscKey(n))), None)
         if oldest is not None:
             del self._heard[oldest]
 
@@ -209,7 +212,7 @@ class OSCControl(Integration):
                 heard.value,
                 heard.times,
                 heard.at_utc,
-                self._ledfx.controls.state(osc_key(name)),
+                self._ledfx.controls.state(OscKey(name)),
             )
             for name, heard in reversed(self._heard.items())
         )

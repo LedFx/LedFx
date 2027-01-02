@@ -150,6 +150,7 @@ def test_every_message_of_the_table_is_in_it(document: Document) -> None:
         "sound_signals",
         "spectrum_bands",
         "SpectrumFrame",
+        "control_in_use",
         "dmx",
         "osc",
         "log",

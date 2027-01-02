@@ -9,8 +9,8 @@ one light and the blur of another, or one setting with Smoke and another with Fi
 import asyncio
 import logging
 import time
-from collections.abc import Collection, Mapping, Sequence
-from typing import TYPE_CHECKING, Literal, NamedTuple
+from collections.abc import Callable, Collection, Mapping, Sequence
+from typing import TYPE_CHECKING, NamedTuple
 
 from pydantic import ValidationError
 
@@ -21,20 +21,26 @@ from ledfx.actions import (
     FaderAction,
     FaderMove,
     Outcome,
+    PressPad,
     Result,
     StartScene,
     failed,
     move_faders,
 )
+from ledfx.controls.finding import ControlFinder, Tell
 from ledfx.controls.mappings import (
+    Control,
     ControlKey,
     ControlMapping,
     ControlMappingSettings,
-    OscControl,
+    DmxControl,
+    DmxKey,
+    Press,
 )
 from ledfx.errors import InUse, Invalid, NotFound, ensure_writable
 from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
 from ledfx.ids import IdKind, new_id
+from ledfx.integrations.dmx_input import telling_what_dmx_maps
 from ledfx.loop_thread import assert_loop_thread
 from ledfx.messages import Message
 
@@ -49,7 +55,6 @@ FADER_PAUSE = 1 / 30  # the same for a fader, and for a light that follows a but
 # they wait this many times as long as the step took.
 WAIT_PER_STEP = 3
 
-_Press = Literal["press", "let_go"]
 # Of several, the first of these says what came of the fader.
 _TELLS_MOST = (
     Outcome.DONE,
@@ -117,7 +122,9 @@ class _Faders:
         self._wanted.clear()
         moves = [
             FaderMove(
-                share, [one for one in fader.actions if isinstance(one, self._kind)]
+                share,
+                [one for one in fader.actions if isinstance(one, self._kind)],
+                fader.by_dmx,
             )
             for fader, share in wanted.items()
         ]
@@ -134,8 +141,9 @@ class _Control:
         self._ledfx = ledfx
         self._faders = faders
         self.rows = rows
-        # Which integration heard it last.
-        self.source: str | None = None
+        self._control = rows[0].mapping.control  # the same in all of them
+        self.by_dmx = isinstance(self._control, DmxControl)
+        self.source: str | None = None  # that it came from last
         self._active = [row for row in rows if row.mapping.active]
         # Empty for a button.
         self.actions = [
@@ -147,14 +155,15 @@ class _Control:
         if self._active and not isinstance(
             action := self._active[0].mapping.action, FaderAction
         ):
-            self._button = Button(ledfx, action)
+            self._button = Button(ledfx, action, by_dmx=self.by_dmx)
         self._follows = (
             self._button is not None
             and getattr(self._button.action, "when_pressed", None) == "follow"
         )
+        self._is_down = False
         self._is_held = False  # and something follows it
         self._task: asyncio.Task[None] | None = None
-        self._next: _Press | None = None
+        self._next: Press | None = None
 
     def is_working(self) -> bool:
         return self._task is not None
@@ -170,25 +179,25 @@ class _Control:
         """See Controls.heard."""
         if self.actions:
             if value is not None and value != last:
-                share = self.rows[0].mapping.control.share_at(value)
+                share = self._control.share_at(value)
                 for faders in self._faders:
                     faders.move(self, share)
-        elif self._button is None:
-            return  # switched off
-        elif value == 0:
-            if self._follows and value != last:
-                self._want("let_go")
-        elif value is None or not last:
-            self._want("press")
+            return
+        pressed = self._control.press_in(value, last, is_down=self._is_down)
+        if pressed is None:
+            return
+        self._is_down = pressed == "press"
+        if self._button is not None and (self._is_down or self._follows):
+            self._want(pressed)
 
-    def _want(self, wanted: _Press) -> None:
+    def _want(self, wanted: Press) -> None:
         if self._task is None:
             self._task = self._ledfx.loop.create_task(self._work(wanted))
         elif self._follows:
             self._next = wanted  # the newest counts
         # Else it is at work on the last press.
 
-    async def _work(self, wanted: _Press | None) -> None:
+    async def _work(self, wanted: Press | None) -> None:
         pause = FADER_PAUSE if self._follows else PRESS_PAUSE
         while wanted is not None:
             await self._do(wanted)
@@ -196,19 +205,19 @@ class _Control:
             wanted, self._next = self._next, None
         self._task = None
 
-    async def _do(self, wanted: _Press) -> None:
+    async def _do(self, wanted: Press) -> None:
         assert self._button is not None
         (row,) = self._active
         try:
             if wanted == "let_go":
                 self.let_go()  # the press says whether it worked
                 return
-            await self._button.press()
+            result = await self._button.press()
         except Exception as error:  # noqa: BLE001 - failed logs it
             row.result = failed(error, doing=row.mapping.action.type)
         else:
             self._is_held = self._follows
-            row.result = Result(Outcome.DONE)
+            row.result = result
 
     def take_results(self, came: Mapping[FaderAction, Result]) -> None:
         for row, action in zip(self._active, self.actions, strict=True):
@@ -240,6 +249,8 @@ class Controls:
         self._not_read: list[dict[str, object]] = []
         self._controls: dict[ControlKey, _Control] = {}
         self._faders = _Faders(ledfx, EffectSlider), _Faders(ledfx, Brightness)
+        self._dmx_channels: dict[int, list[int]] = {}
+        self._finders: list[ControlFinder] = []
         for stored in ledfx.config.control_mappings:
             try:
                 mapping = ControlMapping.model_validate(stored)
@@ -257,6 +268,7 @@ class Controls:
             )
         for key in {row.mapping.control.key for row in self._rows}:
             self._renew(key)
+        self._find_dmx_channels()
 
     # ---- what each does ----
 
@@ -348,7 +360,8 @@ class Controls:
         after = {row.mapping.id: row.mapping for row in rows}
         if after == before:
             return
-        self._rows = rows
+        with telling_what_dmx_maps(self._ledfx):
+            self._rows = rows
         self._ledfx.config.control_mappings = [
             *(row.mapping.model_dump(mode="json") for row in rows),
             *self._not_read,
@@ -362,6 +375,7 @@ class Controls:
         both = [*before.values(), *after.values()]
         for key in {one.control.key for one in both if one.id in changed}:
             self._renew(key)
+        self._find_dmx_channels()
         for mapping_id in sorted(changed):
             self._tell(mapping_id, "changed" if mapping_id in after else "removed")
 
@@ -371,6 +385,12 @@ class Controls:
             control.end()
         if rows := self._of(key):
             self._controls[key] = _Control(self._ledfx, rows, self._faders)
+
+    def _find_dmx_channels(self) -> None:
+        self._dmx_channels = {}
+        for key in self._controls:
+            if isinstance(key, DmxKey):
+                self._dmx_channels.setdefault(key.universe, []).append(key.channel)
 
     def _tell(self, mapping_id: str, change: ResourceChange) -> None:
         self._ledfx.events.fire_event(
@@ -397,28 +417,77 @@ class Controls:
             if isinstance(one.action, StartScene) and one.action.scene_id == scene_id
         ]
 
+    def moved_by_dmx(self) -> tuple[set[str], set[str]]:
+        """The ids of the virtuals and of the sets of pads that a desk operates, and that
+        can be kept off it."""
+        virtual_ids: set[str] = set()
+        pad_set_ids: set[str] = set()
+        for one in self.mappings():
+            if not isinstance(one.control, DmxControl):
+                continue
+            match one.action:
+                case (
+                    Brightness(virtual_id=str(virtual_id))
+                    | EffectSlider(virtual_id=str(virtual_id))
+                ):
+                    virtual_ids.add(virtual_id)
+                case EffectSlider():
+                    virtual_ids.update(v.id for v in self._ledfx.virtuals.values())
+                case PressPad(pad_set_id=pad_set_id):
+                    pad_set_ids.add(pad_set_id)
+        return virtual_ids, pad_set_ids
+
     # ---- what comes ----
 
+    def dmx_channels(self) -> Mapping[int, Collection[int]]:
+        """The channels that something is set up for, by universe."""
+        return self._dmx_channels
+
     def heard(
-        self, key: ControlKey, value: float | None, *, last: float | None, source: str
+        self,
+        key: ControlKey,
+        value: float | None,
+        *,
+        last: float | None,
+        quiet_for: float,
+        source: str,
     ) -> None:
         """Somebody used a button or a fader: do what is set up for it. value: what it
-        sends now. 0 lets a button go, and all else presses it, None too. last: what it
-        sent just before, or None when that was a while ago. source: the id of the
-        integration that heard it."""
+        sends now, or None when that is no number. last: what it sent just before, or
+        None when that was a while ago. quiet_for: how many seconds it had sent nothing
+        before. source: a name for where it comes from, as silent gets it."""
         assert_loop_thread(self._ledfx.loop)
+        for finder in self._finders:
+            finder.heard(key, value, last=last, quiet_for=quiet_for, source=source)
         control = self._controls.get(key)
         if control is not None:
             control.source = source
             control.take(value, last)
 
     def silent(self, source: str) -> None:
-        """The integration hears nothing more: nothing follows its buttons any longer,
-        and what still had to be done is left out."""
+        """Nothing comes from there any more: nothing follows its buttons any longer, and
+        what still had to be done is left out."""
         assert_loop_thread(self._ledfx.loop)
         for control in self._controls.values():
             if control.source == source:
                 control.end()
+
+    def find(self, tell: Tell) -> Callable[[], None]:
+        """Find the button or the fader that somebody uses from now on, and tell of it
+        and of all that it sends. Call what comes back to end that."""
+        assert_loop_thread(self._ledfx.loop)
+        finder = ControlFinder(self._ledfx.loop, tell)
+        self._finders.append(finder)
+
+        def end() -> None:
+            finder.end()
+            self._finders.remove(finder)
+
+        return end
+
+    def is_finding(self) -> bool:
+        """Whether somebody wants to hear of every button and fader, set up or not."""
+        return bool(self._finders)
 
     def is_set_up(self, key: ControlKey) -> bool:
         return key in self._controls
@@ -440,7 +509,7 @@ def _what_moves(action: FaderAction) -> tuple[object, ...]:
     return action.type, action.virtual_id
 
 
-def _with_range_of(row: _Row, control: OscControl) -> _Row:
+def _with_range_of(row: _Row, control: Control) -> _Row:
     """What a fader sends is the same for all that it does."""
     mapping = row.mapping
     if mapping.control.key != control.key or mapping.control == control:

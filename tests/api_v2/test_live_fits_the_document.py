@@ -132,6 +132,11 @@ def another_client_writes(core: MagicMock) -> None:
     )
 
 
+def somebody_moves_a_fader(core: MagicMock) -> None:
+    phone = core.integrations.get_of_type(PHONE, OSCControl)
+    phone.take(OscMessage("/1/fader2", 0.5))
+
+
 TABLET: Json = {"name": "Tablet", "client_type": "display"}
 
 
@@ -152,6 +157,7 @@ CASES = {
     ),
     "subscribe_audio_level": Case({}),  # LedFx answers at once
     "subscribe_changes": Case({"resources": ["virtual"]}, a_virtual_changes),
+    "subscribe_controls": Case({}, somebody_moves_a_fader),
     "subscribe_device_preview": Case(
         {"device_id": IDS.matrix_device}, a_device_is_sent_to
     ),

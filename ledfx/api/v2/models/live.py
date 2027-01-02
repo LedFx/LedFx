@@ -18,6 +18,7 @@ from pydantic import (
 
 from ledfx.api.client_messages import MAX_NAME_LENGTH, BroadcastType, ClientType
 from ledfx.api.v2.core.problem import Problem
+from ledfx.api.v2.models.control_mappings import UsedControl
 from ledfx.api.v2.models.dmx_input import Universe
 from ledfx.api.v2.models.osc_control import LiveOsc
 from ledfx.effect_builder.follow import Signals
@@ -283,6 +284,17 @@ class Osc(ServerMessage):
     type: Literal["osc"] = "osc"
     id: StreamId
     osc: LiveOsc
+
+
+class ControlInUse(ServerMessage):
+    """The button or the fader that somebody uses now."""
+
+    type: Literal["control_in_use"] = "control_in_use"
+    id: StreamId
+    used: UsedControl | None = Field(
+        description="Null while several channels of a desk move at the same time, as with "
+        "a chase or a fade: LedFx can't tell then which one somebody moves"
+    )
 
 
 class SpectrumBands(ServerMessage):

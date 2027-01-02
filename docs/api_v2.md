@@ -826,9 +826,11 @@ Behaviour worth knowing:
 - A change of the mappings tells of the integration, and of each set of pads and
   virtual whose `dmx_mapped` changes. No notice tells of `GET …/dmx`, which changes many
   times a second: `subscribe_dmx` over the websocket follows it.
-- A control mapping says what a button or a fader (`control`) does (`action`). It names no
-  integration: it is for each OSC control that hears the message, and stays when you
-  delete that.
+- A control mapping says what a button or a fader (`control`) does (`action`). Its
+  `control` is an OSC message (`{"type": "osc", "message": "/1/fader1"}`) or a channel of
+  DMX (`{"type": "dmx", "universe": 0, "channel": 5}`). It names no integration: it is for
+  each OSC control or DMX input that hears it, and stays when you delete that.
+  `subscribe_controls` over the websocket finds the one that somebody uses.
 - For a button, the action is `start_scene`, `start_playlist`, `next_scene`,
   `stop_playlist`, `lights_off` or `press_pad`. A button has one mapping. `lights_off`
   and `press_pad` have `when_pressed`: `switch` changes it with each press, and `follow`
@@ -852,12 +854,18 @@ Behaviour worth knowing:
   everything else presses it, no number too. A fader is at its bottom at `sends_at_bottom`
   and at its top at `sends_at_top`, which can be less. All mappings of a fader share
   them: leave them out to keep them, and a change counts for all.
+- A channel of DMX goes from 0 to 255. As a button, it is pressed at 128 and more, and let
+  go at 96 and less. Every change of it counts, whether a hand, a cue or a chase makes it.
+  What comes first after a silence of the desk (`stale_timeout` of the DMX input) is no
+  change: it says where the faders are. A virtual or a set of pads with `dmx_paused` is
+  left out, but for the brightness of all lights, scenes, playlists and `lights_off`.
 - The scene, playlist, pad, light or effect of a new `action` must be there. If it is deleted
   later, the mapping stays and does nothing until you give it another. `GET …/osc` says
   of each message what came of it (`outcome`), and in `mappings` what each of its mappings
   did. `not_now` is one for another effect than the one that runs, one for a setting
-  that this effect doesn't have, or one that another mapping of the same fader goes before.
-  `failed` has a `why`, and `not_now` has one when no effect has the setting.
+  that this effect doesn't have, one that another mapping of the same fader goes before, or a
+  channel of DMX for a light that keeps DMX off. `failed` has a `why`, and `not_now` has
+  one when no effect has the setting.
 - An integration that is switched on and can't connect has a `trouble`: a `reason`
   in one sentence for people, `since`, the time it stopped working, and a `code`
   for your program, such as `wrong_login` or `no_answer`. The spec lists the
@@ -1416,6 +1424,13 @@ so that a person can press a button to choose what it does. The first `osc` come
 After that it comes again whenever something changes, at most ten times a second: a
 button that was pressed and let go meanwhile has a higher `times`.
 
+**Which button or fader somebody uses** (`subscribe_controls`): nothing comes until they use
+one. Then a `control_in_use` has its `control`, for a new control mapping, and the `lowest`
+and `highest` that it sent, for the range of a fader over OSC. Each time it sends something
+else, another one comes. On a desk, LedFx leaves out channels that don't stand still
+for a second, and those that move together, as in a chase, a fade or a color. While
+only such ones move, `used` is null. A single channel that a cue moves looks like a hand.
+
 The messages and their fields are in an AsyncAPI 3.1 document, at
 `/api/v2/asyncapi.json` and in the repository at
 `openapi/ledfx-v2-asyncapi.json`. Every client message also has its `type` and
@@ -1434,6 +1449,7 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | `send_client_message` | `topic`, `to`, `payload` | Send a message to other clients that joined, of v2 or of v1. | - |
 | `subscribe_audio_level` | - | Hear ten times a second how loud the sound is. | `audio_level` |
 | `subscribe_changes` | `resources` | Hear which resources change. | `changes` |
+| `subscribe_controls` | - | Find the button or the fader that somebody uses from now on. | `control_in_use` |
 | `subscribe_device_preview` | `max_pixels`, `fps`, `device_id`, `rows` | Watch what a device is sent, or would be if the lights weren't off. | `PreviewFrame` |
 | `subscribe_dmx` | `integration_id` | Follow the DMX that a DMX input hears. | `dmx` |
 | `subscribe_draft_preview` | `max_pixels`, `fps`, `draft_id` | Watch an effect that is being made, on a light or on none. | `PreviewFrame` |
@@ -1452,6 +1468,7 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | `audio_level` | `level` | How loud the sound is that LedFx hears now. |
 | `changes` | `changes` | What changed since the last one of these, each thing once. |
 | `client_messages` | `messages`, `missed` | New messages from other clients, oldest first. |
+| `control_in_use` | `used` | The button or the fader that somebody uses now. |
 | `dmx` | `universes` | The DMX that a DMX input hears. |
 | `error` | `problem` | A message was refused, and changed nothing. The connection stays open. |
 | `hello` | `client_id`, `api_version` | Always the first message. |

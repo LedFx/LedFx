@@ -122,6 +122,22 @@ export interface components {
             type: "close";
         };
         /**
+         * ControlInUse
+         * @description The button or the fader that somebody uses now.
+         */
+        ControlInUse: {
+            /** ID */
+            id: number;
+            /**
+             * Type
+             * @default control_in_use
+             * @constant
+             */
+            type: "control_in_use";
+            /** @description Null while several channels of a desk move at the same time, as with a chase or a fade: LedFx can't tell then which one somebody moves */
+            used: components["schemas"]["UsedControl"] | null;
+        };
+        /**
          * DeviceDiagnostics
          * @description A WLED that a virtual sends to. All but its device_id and sent_fps is what
          *     it says of itself, at most 15 seconds ago, and null while it has not answered or
@@ -180,6 +196,24 @@ export interface components {
              * @description Each universe that LedFx has heard since the DMX input was switched on, by number. Empty once it is off
              */
             universes: components["schemas"]["Universe"][];
+        };
+        /**
+         * DmxControl
+         * @description A button or a fader that is a channel of DMX, wherever that comes from.
+         */
+        DmxControl: {
+            /** Channel */
+            channel: number;
+            /**
+             * Type
+             * @constant
+             */
+            type: "dmx";
+            /**
+             * Universe
+             * @description Its number, as a DMX input shows it. Some programs count from 1 what others count from 0
+             */
+            universe: number;
         };
         /**
          * EveryOtherClient
@@ -337,7 +371,7 @@ export interface components {
         MappingDid: {
             /** Control mapping */
             control_mapping_id: string;
-            /** @description switched_off, when it is; nothing, when it did nothing yet, as with a button that was only let go; not_now, when it isn't for the effects that run now, or another mapping of the same fader goes first; done; or failed */
+            /** @description switched_off, when it is; nothing, when it did nothing yet, as with a button that was only let go; not_now, when it isn't for the effects that run now, another mapping of the same fader goes first, or its light keeps DMX off; done; or failed */
             outcome: components["schemas"]["Outcome"];
             /** @description Why it failed, or did nothing with the effects that run now */
             why: components["schemas"]["WhyNot"] | null;
@@ -814,6 +848,27 @@ export interface components {
             type: "subscribe_changes";
         };
         /**
+         * SubscribeControls
+         * @description Find the button or the fader that somebody uses from now on.
+         *
+         *     Nothing comes until somebody uses one, over OSC or on a lighting desk. Then LedFx
+         *     tells of that one only, whenever it sends something else. Subscribe again to find
+         *     another. What sends by itself is left out: OSC messages that came in the 2 seconds
+         *     before, and channels of a desk that don't stand still.
+         */
+        SubscribeControls: {
+            /**
+             * ID
+             * @description Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.
+             */
+            id: number;
+            /**
+             * Type
+             * @constant
+             */
+            type: "subscribe_controls";
+        };
+        /**
          * SubscribeDevicePreview
          * @description Watch what a device is sent, or would be if the lights weren't off.
          *
@@ -1116,6 +1171,51 @@ export interface components {
              * @description The channels that the sender sent, from channel 1
              */
             values: number[];
+        };
+        /**
+         * UsedControl
+         * @description The button or the fader that somebody uses.
+         */
+        UsedControl: {
+            /**
+             * Control
+             * @description As a new control mapping takes it
+             */
+            control: components["schemas"]["UsedOsc"] | components["schemas"]["DmxControl"];
+            /**
+             * Highest
+             * @description The highest that it sent
+             */
+            highest: number | null;
+            /**
+             * Looks like
+             * @description What it is, going by what it sent until now: a button sends two numbers, or one, or none
+             * @enum {string}
+             */
+            looks_like: "button" | "fader";
+            /**
+             * Lowest
+             * @description The lowest that it sent
+             */
+            lowest: number | null;
+            /**
+             * Value
+             * @description What it sends now. Null when that is no number
+             */
+            value: number | null;
+        };
+        /**
+         * UsedOsc
+         * @description The button or the fader that sends an OSC message.
+         */
+        UsedOsc: {
+            /** Message */
+            message: string;
+            /**
+             * Type
+             * @constant
+             */
+            type: "osc";
         };
         /**
          * VirtualDiagnostics

@@ -2935,18 +2935,33 @@
             "type": "boolean"
           },
           "control": {
-            "allOf": [
+            "discriminator": {
+              "mapping": {
+                "dmx": "#/components/schemas/DmxControl",
+                "osc": "#/components/schemas/OscControl"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
               {
-                "$ref": "#/components/schemas/OscControl"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/OscControl"
+                  }
+                ],
+                "required": [
+                  "type",
+                  "message",
+                  "sends_at_bottom",
+                  "sends_at_top"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/DmxControl"
               }
             ],
-            "required": [
-              "type",
-              "message",
-              "sends_at_bottom",
-              "sends_at_top"
-            ],
-            "type": "object"
+            "title": "Control"
           },
           "id": {
             "pattern": "^ctl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
@@ -3022,9 +3037,25 @@
             "type": "boolean"
           },
           "control": {
-            "$ref": "#/components/schemas/OscControl",
-            "description": "The button or the fader. What a fader sends at its bottom and top is the same for all its mappings: leave it out to keep it, and a change is one for all of them",
-            "unevaluatedProperties": false
+            "description": "The button or the fader: an OSC message, or a channel of DMX as from a lighting desk. What a fader sends over OSC at its bottom and top is the same for all its mappings: leave it out to keep it, and a change is one for all of them",
+            "discriminator": {
+              "mapping": {
+                "dmx": "#/components/schemas/DmxControl",
+                "osc": "#/components/schemas/OscControl"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OscControl",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/DmxControl",
+                "unevaluatedProperties": false
+              }
+            ],
+            "title": "Control"
           }
         },
         "required": [
@@ -3094,9 +3125,25 @@
             "type": "boolean"
           },
           "control": {
-            "$ref": "#/components/schemas/OscControl",
-            "description": "The button or the fader. What a fader sends at its bottom and top is the same for all its mappings: leave it out to keep it, and a change is one for all of them",
-            "unevaluatedProperties": false
+            "description": "The button or the fader: an OSC message, or a channel of DMX as from a lighting desk. What a fader sends over OSC at its bottom and top is the same for all its mappings: leave it out to keep it, and a change is one for all of them",
+            "discriminator": {
+              "mapping": {
+                "dmx": "#/components/schemas/DmxControl",
+                "osc": "#/components/schemas/OscControl"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OscControl",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/DmxControl",
+                "unevaluatedProperties": false
+              }
+            ],
+            "title": "Control"
           }
         },
         "title": "ControlMappingBody",
@@ -8187,6 +8234,36 @@
           "mapping"
         ],
         "title": "Discriminator",
+        "type": "object"
+      },
+      "DmxControl": {
+        "description": "A button or a fader that is a channel of DMX, wherever that comes from.",
+        "properties": {
+          "channel": {
+            "maximum": 512,
+            "minimum": 1,
+            "title": "Channel",
+            "type": "integer"
+          },
+          "type": {
+            "const": "dmx",
+            "title": "Type",
+            "type": "string"
+          },
+          "universe": {
+            "description": "Its number, as a DMX input shows it. Some programs count from 1 what others count from 0",
+            "maximum": 63999,
+            "minimum": 0,
+            "title": "Universe",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "type",
+          "universe",
+          "channel"
+        ],
+        "title": "DmxControl",
         "type": "object"
       },
       "DraftOnLight": {
@@ -34125,7 +34202,7 @@
           },
           "outcome": {
             "$ref": "#/components/schemas/Outcome",
-            "description": "switched_off, when it is; nothing, when it did nothing yet, as with a button that was only let go; not_now, when it isn't for the effects that run now, or another mapping of the same fader goes first; done; or failed"
+            "description": "switched_off, when it is; nothing, when it did nothing yet, as with a button that was only let go; not_now, when it isn't for the effects that run now, another mapping of the same fader goes first, or its light keeps DMX off; done; or failed"
           },
           "why": {
             "anyOf": [
@@ -48141,7 +48218,7 @@
         ]
       },
       "post": {
-        "description": "GET /integrations/{integration_id}/osc lists the OSC messages that come. A button\ndoes one thing. A fader can have several mappings, each for another virtual, setting\nor effect. What can't be beside the one that is there is a 409.",
+        "description": "The message subscribe_controls of the websocket finds the one that somebody uses. A\nbutton does one thing. A fader can have several mappings, each for another virtual, setting\nor effect. What can't be beside the one that is there is a 409.",
         "operationId": "create_control_mapping",
         "requestBody": {
           "content": {

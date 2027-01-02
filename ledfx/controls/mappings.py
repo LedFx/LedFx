@@ -35,16 +35,21 @@ MessageName = Annotated[
 ]
 
 
-class ControlKey(NamedTuple):
+class OscKey(NamedTuple):
     """Which button or fader it is, whatever it does."""
 
-    kind: str
-    name: str
+    message: str
 
 
-def osc_key(message: str) -> ControlKey:
-    return ControlKey("osc", message)
+class DmxKey(NamedTuple):
+    """The same for one on a lighting desk."""
 
+    universe: int
+    channel: int
+
+
+ControlKey = OscKey | DmxKey
+Press = Literal["press", "let_go"]
 
 _RANGE = frozenset({"sends_at_bottom", "sends_at_top"})
 _NO_RANGE = Message(
@@ -82,22 +87,78 @@ class OscControl(BaseModel):
 
     @property
     def key(self) -> ControlKey:
-        return osc_key(self.message)
+        return OscKey(self.message)
+
+    def press_in(
+        self, value: float | None, last: float | None, *, is_down: bool
+    ) -> Press | None:
+        """What a button does that sends value now, and sent last just before."""
+        if value == 0:
+            return "let_go" if value != last else None
+        return "press" if value is None or not last else None
 
     def share_at(self, value: float) -> float:
         """How far up the fader is, 0 to 1."""
         way = self.sends_at_top - self.sends_at_bottom
         return min(1.0, max(0.0, (value - self.sends_at_bottom) / way))
 
-    def with_range_of(self, known: Self | None) -> Self:
+    def with_range_of(self, known: "Control | None") -> Self:
         """This one, with both ends of its range: where it was given none, that of the
         same fader, if known. Raises Invalid when they are the same number."""
         values = self.model_dump()
-        if known is not None:
+        if isinstance(known, OscControl):
             values |= known.model_dump(include={*_RANGE - self.model_fields_set})
         if values["sends_at_bottom"] == values["sends_at_top"]:
             raise Invalid(_NO_RANGE, loc=("body", "control"))
         return type(self).model_validate(values)
+
+
+# A button on a desk is pressed from here on,
+_DOWN_FROM = 128
+# and let go at this. Between them it stays as it is.
+_UP_AT = 96
+
+
+class DmxControl(BaseModel):
+    """A button or a fader that is a channel of DMX, wherever that comes from."""
+
+    model_config = _CLOSED
+
+    type: Literal["dmx"]
+    universe: int = Field(
+        ge=0,
+        le=63999,
+        description="Its number, as a DMX input shows it. Some programs count from 1 "
+        "what others count from 0",
+    )
+    channel: int = Field(ge=1, le=512)
+
+    @property
+    def key(self) -> ControlKey:
+        return DmxKey(self.universe, self.channel)
+
+    def press_in(
+        self, value: float | None, last: float | None, *, is_down: bool
+    ) -> Press | None:
+        """What a button does that sends value now, and sent last just before. is_down:
+        whether it was, as far as it is known."""
+        if value is None or last is None:
+            return None
+        was_down = last >= _DOWN_FROM or (is_down and last > _UP_AT)
+        if was_down:
+            return "let_go" if value <= _UP_AT else None
+        return "press" if value >= _DOWN_FROM else None
+
+    def share_at(self, value: float) -> float:
+        """How far up the fader is, 0 to 1."""
+        return value / 255
+
+    def with_range_of(self, known: "Control | None") -> Self:
+        """It always goes from 0 to 255."""
+        return self
+
+
+Control = OscControl | DmxControl
 
 
 class ControlMappingSettings(BaseModel):
@@ -106,7 +167,7 @@ class ControlMappingSettings(BaseModel):
     model_config = _CLOSED
 
     active: bool = True
-    control: OscControl
+    control: Control = Field(discriminator="type")
     action: Action = Field(discriminator="type")
 
 
