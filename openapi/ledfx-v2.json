@@ -7953,7 +7953,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "mirror": {
@@ -8046,7 +8046,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -8150,7 +8150,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "flip_gradient": {
@@ -8305,7 +8305,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -8444,7 +8444,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "frequency_range": {
@@ -8605,7 +8605,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "flip_horizontal": {
@@ -8774,7 +8774,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "invert_mask": {
@@ -8854,7 +8854,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -8973,7 +8973,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -9106,7 +9106,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "flip_horizontal": {
@@ -9211,7 +9211,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "floor": {
@@ -9325,7 +9325,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "flip_horizontal": {
@@ -9509,7 +9509,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -9671,7 +9671,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "flip_horizontal": {
@@ -9841,7 +9841,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "mirror": {
@@ -9941,7 +9941,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "mirror": {
@@ -10028,7 +10028,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -10157,7 +10157,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -10300,7 +10300,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "flip_horizontal": {
@@ -10510,7 +10510,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -10628,7 +10628,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "frequency_range": {
@@ -10776,7 +10776,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -10916,7 +10916,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "flip_horizontal": {
@@ -11063,7 +11063,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "flip_horizontal": {
@@ -11181,7 +11181,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "flip_horizontal": {
@@ -11342,7 +11342,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "flip_horizontal": {
@@ -11462,7 +11462,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -11582,7 +11582,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -11741,7 +11741,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "mirror": {
@@ -11863,7 +11863,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "flip_horizontal": {
@@ -12053,7 +12053,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "flip_horizontal": {
@@ -12229,7 +12229,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -12340,7 +12340,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "frequency_range": {
@@ -12461,7 +12461,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -12578,7 +12578,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -12703,7 +12703,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -12878,7 +12878,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "mirror": {
@@ -12987,7 +12987,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -13119,7 +13119,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "flip_horizontal": {
@@ -13320,7 +13320,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "flip_horizontal": {
@@ -13607,7 +13607,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -13721,7 +13721,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "mirror": {
@@ -13846,7 +13846,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "flip_horizontal": {
@@ -14027,7 +14027,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "flip_horizontal": {
@@ -14209,7 +14209,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -14348,7 +14348,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "flip_horizontal": {
@@ -14507,7 +14507,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "high_color": {
@@ -14643,7 +14643,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "frequency": {
@@ -14719,7 +14719,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "hit_color": {
@@ -14869,7 +14869,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -15039,7 +15039,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "frequency_range": {
@@ -15232,7 +15232,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "frequency_range": {
@@ -15452,7 +15452,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -15618,7 +15618,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "mirror": {
@@ -15720,7 +15720,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "mirror": {
@@ -15803,7 +15803,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "mirror": {
@@ -15923,7 +15923,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "flip_horizontal": {
@@ -16108,7 +16108,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "flip_horizontal": {
@@ -16260,7 +16260,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "mirror": {
@@ -16348,7 +16348,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -16487,7 +16487,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -16663,7 +16663,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "flip_horizontal": {
@@ -16935,7 +16935,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "frequency_range": {
@@ -17098,7 +17098,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "max_volume": {
@@ -17195,7 +17195,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {
@@ -17377,7 +17377,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "flip_horizontal": {
@@ -17501,7 +17501,7 @@
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
-            "title": "Turn around",
+            "title": "Reverse",
             "type": "boolean"
           },
           "gradient": {

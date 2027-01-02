@@ -42,7 +42,7 @@ has to know what's playing: see [Now playing](../settings/now_playing.md).
 ## Strips
 
 - **Blur** blends neighboring LEDs into each other.
-- **Turn around** starts the effect at the other end.
+- **Reverse** starts the effect at the other end.
 - **Mirror** shows the same thing on both halves of the light, from the middle outwards.
 
 ## Matrix

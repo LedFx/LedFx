@@ -20,7 +20,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -148,7 +148,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -329,7 +329,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "brightness": {
@@ -514,7 +514,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -752,7 +752,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "brightness": {
@@ -969,7 +969,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -1272,7 +1272,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -1395,7 +1395,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -1582,7 +1582,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -1748,7 +1748,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -1968,7 +1968,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -2114,7 +2114,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -2411,7 +2411,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -2632,7 +2632,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -2946,7 +2946,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -3072,7 +3072,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "brightness": {
@@ -3252,7 +3252,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -3439,7 +3439,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -3620,7 +3620,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -3996,7 +3996,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -4161,7 +4161,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -4376,7 +4376,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -4584,7 +4584,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -4830,7 +4830,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -4993,7 +4993,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -5234,7 +5234,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -5443,7 +5443,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -5643,7 +5643,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -5848,7 +5848,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -6031,7 +6031,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -6292,7 +6292,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -6633,7 +6633,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -6832,7 +6832,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -7002,7 +7002,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -7189,7 +7189,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -7376,7 +7376,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -7651,7 +7651,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -7820,7 +7820,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -8020,7 +8020,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -8309,7 +8309,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -8756,7 +8756,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "brightness": {
@@ -8945,7 +8945,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -9108,7 +9108,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -9401,7 +9401,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -9684,7 +9684,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "brightness": {
@@ -9884,7 +9884,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -10166,7 +10166,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "brightness": {
@@ -10369,7 +10369,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -10492,7 +10492,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -10649,7 +10649,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -10937,7 +10937,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "brightness": {
@@ -11245,7 +11245,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "brightness": {
@@ -11541,7 +11541,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "brightness": {
@@ -11844,7 +11844,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "brightness": {
@@ -12013,7 +12013,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "brightness": {
@@ -12193,7 +12193,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -12354,7 +12354,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -12631,7 +12631,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -12900,7 +12900,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -13012,7 +13012,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -13260,7 +13260,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -13480,7 +13480,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -13888,7 +13888,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -14128,7 +14128,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -14309,7 +14309,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -14545,7 +14545,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {
@@ -14805,7 +14805,7 @@
     "type": "boolean",
     "x-ledfx-v2": {
      "description": "The effect starts at the other end of the light.",
-     "title": "Turn around"
+     "title": "Reverse"
     }
    },
    "mirror": {

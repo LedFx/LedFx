@@ -14,7 +14,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -177,7 +177,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -334,7 +334,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -549,7 +549,7 @@
       "type": "object",
       "properties": {
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -738,7 +738,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -1008,7 +1008,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -1138,7 +1138,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -1298,7 +1298,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -1443,7 +1443,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -1645,7 +1645,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -1774,7 +1774,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -2039,7 +2039,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -2223,7 +2223,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -2490,7 +2490,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -2605,7 +2605,7 @@
       "type": "object",
       "properties": {
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -2759,7 +2759,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -2918,7 +2918,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -3081,7 +3081,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -3409,7 +3409,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -3557,7 +3557,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -3751,7 +3751,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -3927,7 +3927,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -4142,7 +4142,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -4301,7 +4301,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -4530,7 +4530,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -4732,7 +4732,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -4901,7 +4901,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -5080,7 +5080,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -5237,7 +5237,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -5471,7 +5471,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -5760,7 +5760,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -5930,7 +5930,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -6087,7 +6087,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -6247,7 +6247,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -6407,7 +6407,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -6628,7 +6628,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -6773,7 +6773,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -6953,7 +6953,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -7204,7 +7204,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -7613,7 +7613,7 @@
       "type": "object",
       "properties": {
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -7774,7 +7774,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -7918,7 +7918,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -8179,7 +8179,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -8434,7 +8434,7 @@
       "type": "object",
       "properties": {
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -8603,7 +8603,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -8854,7 +8854,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -9032,7 +9032,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -9145,7 +9145,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -9285,7 +9285,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -9528,7 +9528,7 @@
       "type": "object",
       "properties": {
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -9788,7 +9788,7 @@
       "type": "object",
       "properties": {
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -10032,7 +10032,7 @@
       "type": "object",
       "properties": {
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -10278,7 +10278,7 @@
       "type": "object",
       "properties": {
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -10421,7 +10421,7 @@
       "type": "object",
       "properties": {
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -10571,7 +10571,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -10715,7 +10715,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -10959,7 +10959,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -11207,7 +11207,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -11312,7 +11312,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -11519,7 +11519,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -11717,7 +11717,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -12075,7 +12075,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -12283,7 +12283,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -12435,7 +12435,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -12629,7 +12629,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -12858,7 +12858,7 @@
       "type": "object",
       "properties": {
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
@@ -15881,7 +15881,7 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Turn around",
+          "title": "Reverse",
           "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
