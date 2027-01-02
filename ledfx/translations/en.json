@@ -169,6 +169,7 @@
 	"effect_part_not_drawn": "LedFx could not draw this part of the effect. See the log for details.",
 	"effect_part_not_found": "The effect has no part '{id}'",
 	"effect_preset_unknown": "{effect_type} has no preset '{preset}'",
+	"effect_setting_hidden": "The setting '{setting}' of this effect can't be a dial",
 	"effect_settings_missing": "Give at least one of {settings}",
 	"effect_too_new": "This effect was made with a newer LedFx",
 	"effect_too_slow": "This effect takes too long to draw on this light",

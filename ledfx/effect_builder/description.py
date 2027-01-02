@@ -7,7 +7,7 @@ it wrote.
 """
 
 import copy
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Annotated, Literal, Self, TypeVar
 
@@ -55,6 +55,8 @@ Model = TypeVar("Model", bound=BaseModel)
 # The settings of an effect of LedFx for a layer, checked, by its type and what was sent.
 # Raises Invalid for a type that can't be a layer, and ValidationError for a setting.
 SettingsOf = Callable[[str, Mapping[str, object]], PluginConfig]
+# The settings that forms don't offer of an effect of LedFx, by its type.
+HiddenOf = Callable[[str], Collection[str]]
 
 
 @dataclass(frozen=True)
@@ -199,9 +201,11 @@ class _Reader:
         document: Document,
         settings_of: SettingsOf,
         context: Mapping[str, object] | None,
+        hidden_of: HiddenOf | None,
     ) -> None:
         self._document = document
         self._settings_of = settings_of
+        self._hidden_of = hidden_of
         self._context = context
         self._problems: list[Problem] = []
         # Every id in the document, also of a node with problems.
@@ -434,6 +438,13 @@ class _Reader:
             if node.effect is None:  # it has problems of its own
                 return
             if setting in type(node.effect.settings).model_fields:
+                if self._hidden_of and setting in self._hidden_of(node.effect.type):
+                    message = Message(
+                        "effect_setting_hidden",
+                        "The setting '{setting}' of this effect can't be a dial",
+                        setting=setting,
+                    )
+                    self._note((*at, "setting"), message)
                 return
         message = Message(
             "node_setting_unknown",
@@ -478,6 +489,7 @@ def read_description(
     document: Document,
     settings_of: SettingsOf = no_whole_effects,
     context: Mapping[str, object] | None = None,
+    hidden_of: HiddenOf | None = None,
 ) -> Description:
     """Check a document. Raises DescriptionRefused with every problem found, at
     most MAX_PROBLEMS.
@@ -485,8 +497,31 @@ def read_description(
     settings_of checks the effects of LedFx in it: EffectRegistry.settings_of_layer, or
     something stricter. context is that of a pydantic validation: with RUNTIME_CONTEXT
     (ledfx.configuration.fields) the id of a saved color or gradient must be one that
-    exists."""
-    return _Reader(document, settings_of, context).read()
+    exists. hidden_of refuses a dial of a setting that forms don't offer."""
+    return _Reader(document, settings_of, context, hidden_of).read()
+
+
+def hidden_dials(description: Description, hidden_of: HiddenOf) -> list[Dial]:
+    """Those of a setting that forms don't offer."""
+    effects = {node.id: node.effect for node in description.nodes}
+    return [
+        dial
+        for dial in description.dials
+        if (effect := effects[dial.node]) is not None
+        and dial.setting in hidden_of(effect.type)
+    ]
+
+
+def without_dials(
+    description: Description, left_out: Collection[Dial], settings_of: SettingsOf
+) -> Description:
+    sent = _Whole.model_validate(description.document).dials
+    dials = [
+        value
+        for value, dial in zip(sent, description.dials, strict=True)
+        if dial not in left_out
+    ]
+    return read_description({**description.document, "dials": dials}, settings_of)
 
 
 def _palette_ids_of(node: Node) -> Iterator[str]:

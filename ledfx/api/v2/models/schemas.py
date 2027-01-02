@@ -79,7 +79,12 @@ from ledfx.configuration.schema import (
 )
 from ledfx.devices import SETTINGS_IN_ORDER, Device
 from ledfx.effect_builder.saved_type import SavedEffect
-from ledfx.effects import Effect, EffectRegistry, is_usable_as_layer
+from ledfx.effects import (
+    Effect,
+    EffectRegistry,
+    hidden_settings,
+    is_usable_as_layer,
+)
 from ledfx.errors import NotFound
 from ledfx.hubs import HUB_KINDS
 from ledfx.integrations import Integration
@@ -96,8 +101,6 @@ SchemaKind = Literal[
     PluginKind, "effect_part", "hub", "audio_server", "now_playing", "config"
 ]
 
-# An effect stores in "advanced" whether the UI showed its advanced settings.
-_UI_STATE_KEYS = ("advanced",)
 
 _Scalar = bool | int | float | str | None
 # A list holds no list directly: no default needs it, and a type that is a list of
@@ -543,14 +546,9 @@ class EffectSchema(_SettingsSchema):
             usable_as_layer=is_usable_as_layer(effect)
             and not issubclass(effect, SavedEffect),
             advanced=[*effect.ADVANCED_KEYS, *_advanced(effect.config_model())],
-            hidden=_hidden_in(effect),
+            hidden=hidden_settings(effect),
             schema=schema,
         )
-
-
-def _hidden_in(effect: type[Effect]) -> list[str]:
-    names = (*(effect.HIDDEN_KEYS or ()), *_hidden(effect.config_model()))
-    return list(dict.fromkeys((*names, *_UI_STATE_KEYS)))
 
 
 class EffectPartSchema(_SettingsSchema):
@@ -576,7 +574,7 @@ class EffectPartSchema(_SettingsSchema):
             summary=effect.SUMMARY,
             search_words=list(effect.SEARCH_WORDS),
             advanced=_advanced(model),
-            hidden=_hidden_in(effect),
+            hidden=hidden_settings(effect),
             schema=_schema_of_settings("effect", type_id, model),
         ).from_origin(Origin.of(effect, model))
 

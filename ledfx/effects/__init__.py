@@ -28,6 +28,7 @@ from ledfx.configuration.fields import (
     CoercedFloat,
     InForms,
     fields_from_source,
+    in_forms,
 )
 from ledfx.configuration.models import EffectEntry, EffectPart
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
@@ -752,6 +753,20 @@ def keeps_its_colors(settings: PluginConfig) -> bool:
     return getattr(settings, "gradient_source", "auto") != "auto"
 
 
+# An effect stores in "advanced" whether the UI showed its advanced settings.
+_UI_STATE_KEYS = ("advanced",)
+
+
+def hidden_settings(effect: type[Effect]) -> list[str]:
+    """Those that forms don't offer, such as one that does nothing for this effect."""
+    in_model = [
+        k for k, shown in in_forms(effect.config_model()).items() if shown.hidden
+    ]
+    return list(
+        dict.fromkeys((*(effect.HIDDEN_KEYS or ()), *in_model, *_UI_STATE_KEYS))
+    )
+
+
 def is_usable_as_layer(effect: type[Effect]) -> bool:
     """Whether an effect that people build can have this one of LedFx as a layer. Not one
     that runs others itself, nor one that names a light: a built effect runs on any, so
@@ -946,6 +961,10 @@ class EffectRegistry(RegistryLoader[Effect]):
         as ensure_usable_as_layer does, and ValidationError for a bad setting."""
         self.ensure_usable_as_layer(type_id)
         return self.validate_config(type_id, settings)
+
+    def hidden_settings_of(self, type_id: str) -> list[str]:
+        """hidden_settings of an effect that there is."""
+        return hidden_settings(self.get_class(type_id))
 
     def new_part(self, part: EffectPart) -> Effect:
         """A new effect for a part. It isn't listed here as others are: it goes with

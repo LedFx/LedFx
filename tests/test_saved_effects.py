@@ -501,6 +501,32 @@ def test_a_hand_can_have_put_a_wrong_dial_in_the_config(
     assert _color(strip) == [255, 0, 0]
 
 
+def test_a_stored_dial_that_forms_hide_now_is_left_out(
+    core: MagicMock, strip: Virtual, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The rest of the effect runs, and what is stored can be saved again."""
+    shown = {"type": "noise2d", "config": {"blur": 3}}
+    inside = {"node": "a", "param": "effect"}
+    bright = {**inside, "id": "bright", "setting": "brightness"}
+    stored: Json = {
+        "version": 1,
+        "nodes": [{"id": "a", "type": "effect", "params": {"effect": shown}}],
+        "output": "a",
+        "dials": [{**inside, "id": "soft", "setting": "blur"}, bright],
+    }
+    effect_id = "eff_0000000001"
+    _start_with(core, {effect_id: EffectDefinition(name="Clouds", definition=stored)})
+    [entry] = core.saved_effects.entries()
+    assert entry.problems == ()
+    assert entry.document == {**stored, "dials": [bright]}
+    assert "soft" in caplog.text
+    core.virtuals.set_effect(STRIP, effect_id, cfg({"soft": 5, "bright": 0.5}))
+    assert strip.active_effect is not None
+    config = strip.active_effect.stored_config.as_dict()
+    assert config["bright"] == 0.5
+    assert "soft" not in config
+
+
 def test_one_effect_that_cannot_be_made_does_not_stop_ledfx(
     core: MagicMock,
     strip: Virtual,

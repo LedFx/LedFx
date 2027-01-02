@@ -454,7 +454,7 @@ async def test_a_dials_label_stays_as_it_was_typed(v2_client: Client) -> None:
 async def test_a_virtual_sets_what_an_effect_in_a_layer_shows(
     v2_client: Client,
 ) -> None:
-    shown = {"type": "plasma2d", "config": {"blur": 2}}
+    shown = {"type": "rainbow", "config": {"blur": 2}}
     definition: Json = {
         "version": 1,
         "nodes": [{"id": "a", "type": "effect", "params": {"effect": shown}}],
@@ -472,6 +472,24 @@ async def test_a_virtual_sets_what_an_effect_in_a_layer_shows(
         resp = await v2_client.patch(on_virtual, json={"config": {"soft": bad}})
         [error] = (await expect_problem(resp, 422, "validation"))["errors"]
         assert error["loc"][-1] == "soft"
+
+
+@pytest.mark.parametrize("setting", ["blur", "gradient_roll", "advanced"])
+async def test_a_dial_that_forms_would_hide_is_refused(
+    v2_client: Client, setting: str
+) -> None:
+    """Of a matrix effect, blur does nothing in a layer."""
+    shown = {"type": "noise2d", "config": {}}
+    dial = {"id": "it", "node": "a", "param": "effect", "setting": setting}
+    definition: Json = {
+        "version": 1,
+        "nodes": [{"id": "a", "type": "effect", "params": {"effect": shown}}],
+        "output": "a",
+        "dials": [dial],
+    }
+    resp = await v2_client.post(PATH, json={"name": "Mine", "definition": definition})
+    [error] = (await expect_problem(resp, 422, "validation"))["errors"]
+    assert error["loc"] == ["body", "definition", "dials", 0, "setting"]
 
 
 async def test_presets_follow_a_change_of_the_dials(v2_client: Client) -> None:
