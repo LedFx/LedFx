@@ -174,6 +174,7 @@
 		lost,
 		isStale: problems.length > 0 || !!session.draft?.isStale,
 		slowed: session.draft?.slowed ?? undefined,
+		slowestNode: session.draft?.slowestNode ?? undefined,
 		hearsTest: session.sound === 'test'
 	});
 

@@ -60,9 +60,7 @@ export async function getEffectNodes() {
 	const { nodes, sources } = await answer(
 		v2.GET('/api/v2/effect-node-types', { params: { query: inPageLanguage() } })
 	);
-	const types = nodes
-		.filter(({ type }) => type !== 'effect') // the editor can't show one yet (#3911)
-		.map(({ type, ...node }) => ({ id: type, ...node }));
+	const types = nodes.map(({ type, ...node }) => ({ id: type, ...node }));
 	return {
 		/** A layer's picture, or its mask. */
 		types: types.filter(({ inputs }) => inputs.length === 0),

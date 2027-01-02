@@ -6,6 +6,7 @@
  * it on what is below. LedFx keeps the document as it was sent, and a node's state by its id.
  */
 import {
+	EFFECT,
 	same,
 	isFollow,
 	type Dial,
@@ -13,7 +14,8 @@ import {
 	type Look,
 	type Param,
 	type Params,
-	type Plain
+	type Plain,
+	type ShownEffect
 } from './look';
 
 export type WireParam =
@@ -26,7 +28,7 @@ export interface Node {
 	type: string;
 	name?: string;
 	inputs?: Record<string, string>;
-	params?: Record<string, WireParam>;
+	params?: Record<string, WireParam | ShownEffect>;
 }
 
 export interface WireDial {
@@ -74,8 +76,10 @@ function writeParam(param: Param): WireParam {
 	return given({ follow, from, to, rise_ms: riseMs, fall_ms: fallMs, value });
 }
 
-const writeParams = (params: Params) =>
-	Object.fromEntries(Object.entries(params).map(([name, param]) => [name, writeParam(param)]));
+const writeParams = ({ params, effect }: { params: Params; effect?: ShownEffect }) => ({
+	...Object.fromEntries(Object.entries(params).map(([name, param]) => [name, writeParam(param)])),
+	...given({ effect })
+});
 
 export function toDefinition({ layers, dials, kept }: Look): Definition {
 	const { order, unused, empty, noOutput } = (kept ?? {}) as Partial<Kept>;
@@ -85,7 +89,7 @@ export function toDefinition({ layers, dials, kept }: Look): Definition {
 		type: string,
 		name: string | undefined,
 		inputs: Record<string, string>,
-		params: Record<string, WireParam>
+		params: NonNullable<Node['params']>
 	): Node => ({
 		id,
 		type,
@@ -97,9 +101,9 @@ export function toDefinition({ layers, dials, kept }: Look): Definition {
 	const nodes: Node[] = [];
 	let below: string | undefined;
 	for (const layer of layers.toReversed()) {
-		const { key, type, name, params, mask, mode, opacity, invertMask, maskCutoff, hidden } = layer;
-		nodes.push(node(key, type, name, {}, writeParams(params)));
-		if (mask) nodes.push(node(mask.key, mask.type, mask.name, {}, writeParams(mask.params)));
+		const { key, type, name, mask, mode, opacity, invertMask, maskCutoff, hidden } = layer;
+		nodes.push(node(key, type, name, {}, writeParams(layer)));
+		if (mask) nodes.push(node(mask.key, mask.type, mask.name, {}, writeParams(mask)));
 		const inputs = given({ below, image: key, mask: mask?.key });
 		const mix = given({
 			mode,
@@ -177,8 +181,17 @@ function readParam(param: unknown): Param {
 	return given({ follow, from, to, riseMs, fallMs, value: before });
 }
 
-const readParams = (params: object = {}): Params =>
-	Object.fromEntries(Object.entries(params).map(([name, value]) => [name, readParam(value)]));
+/** The settings of a generator, and the effect that it shows if it is one that does. */
+function readParams({ type, params = {} }: Node): { params: Params; effect?: ShownEffect } {
+	const { effect, ...rest } = params as { effect?: ShownEffect | null };
+	const shows = type === EFFECT && !!effect;
+	if (shows) must(typeof effect.type === 'string' && typeof (effect.config ?? {}) === 'object');
+	const plain = Object.entries(shows ? rest : params);
+	return {
+		params: Object.fromEntries(plain.map(([name, value]) => [name, readParam(value)])),
+		...(shows && { effect })
+	};
+}
 
 function readOpacity(value: unknown): Layer['opacity'] {
 	if (value === undefined) return undefined;
@@ -217,7 +230,7 @@ function read({ nodes, output, dials }: Definition, name: string): Look {
 				key: generator.id,
 				node: mix.id,
 				type: generator.type,
-				params: readParams(generator.params),
+				...readParams(generator),
 				name: generator.name,
 				nodeName: mix.name,
 				mode: optional<string>(mode, 'string'),
@@ -230,7 +243,7 @@ function read({ nodes, output, dials }: Definition, name: string): Look {
 					given({
 						key: masking.id,
 						type: masking.type,
-						params: readParams(masking.params),
+						...readParams(masking),
 						name: masking.name
 					})
 			})
@@ -277,6 +290,8 @@ export interface Refusal {
 	key: string;
 	part: 'params' | 'mask' | 'layer';
 	name?: string;
+	/** The setting of the effect that the part shows. */
+	setting?: string;
 	/** Which part of a follow or formula. */
 	field?: 'follow' | 'from' | 'to' | 'riseMs' | 'fallMs' | 'formula' | 'value';
 	/** The character of a formula, from 0. */
@@ -340,6 +355,10 @@ export function errorsOf(
 			place: given({
 				...owner,
 				name: (owner.part === 'layer' && NAMES[name]) || name,
+				setting:
+					name === EFFECT && field === 'config' && typeof position === 'string'
+						? position
+						: undefined,
 				field: typeof field === 'string' ? FIELDS[field] : undefined,
 				position: typeof position === 'number' && field === 'formula' ? position : undefined
 			})

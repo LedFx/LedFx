@@ -1,19 +1,38 @@
 // The plain logic of the builder's components, apart from their markup.
-import { LAYER_DEFAULTS, type Follow, type Layer, type Param, type Place } from '$lib/builder/look';
+import {
+	EFFECT,
+	LAYER_DEFAULTS,
+	type Follow,
+	type Layer,
+	type Param,
+	type Place
+} from '$lib/builder/look';
 import type { Signal } from '$lib/builder/signals';
 import { parseFields, type Field } from '$lib/schema/fields';
 import { toShown, withUnit } from '$lib/schema/percent';
 import { m } from '$lib/paraglide/messages.js';
 import type { NodeType } from './types';
 
-/** A name for each layer: its own or its type's, numbered from the bottom when several share it. */
+type EffectName = (type: string) => string;
+
+/** What a layer shows, in words: one of LedFx's effects, or a type of layer. */
+export const typeName = (
+	{ type, effect }: Layer,
+	types: readonly NodeType[],
+	effectName: EffectName
+): string =>
+	effect ? effectName(effect.type) : (types.find(({ id }) => id === type)?.name ?? m.stack_layer());
+
+/** A name for each layer: its own or that of what it shows, numbered from the bottom when several share it. */
 export function layerNames(
 	layers: readonly Layer[],
-	types: readonly NodeType[]
+	types: readonly NodeType[],
+	effectName: EffectName
 ): Map<string, string> {
 	const count = new Map<string, number>();
-	const names = layers.toReversed().map(({ key, type, name: own }) => {
-		const name = own || (types.find(({ id }) => id === type)?.name ?? m.stack_layer());
+	const names = layers.toReversed().map((layer) => {
+		const { key } = layer;
+		const name = layer.name || typeName(layer, types, effectName);
 		const nth = (count.get(name) ?? 0) + 1;
 		count.set(name, nth);
 		return [key, nth > 1 ? m.stack_layer_numbered({ name, number: nth }) : name] as const;
@@ -43,7 +62,8 @@ export function settingsOf(layer: Layer, { types, masks, mixing }: NodeTypes): S
 		mask: masks.find(({ id }) => id === layer.mask?.type)?.schema
 	};
 	return Object.entries(schemas).flatMap(([part, schema]) =>
-		(schema ? parseFields(schema) : []).map((field) => ({
+		// The settings of a whole effect can't be shown on a light yet.
+		(schema ? parseFields(schema, { hidden: [EFFECT] }) : []).map((field) => ({
 			id: `${layer.key}.${part}.${field.key}`,
 			layer,
 			place: { key: layer.key, part, name: field.key } as Place,

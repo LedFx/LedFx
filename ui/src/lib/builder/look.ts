@@ -20,10 +20,21 @@ export interface Formula {
 export type Param = Plain | Follow | Formula;
 export type Params = Readonly<Record<string, Param>>;
 
+/** The type of a layer or mask that shows one of LedFx's effects. */
+export const EFFECT = 'effect';
+
+/** Which one, and its settings. What is left out is at its default. */
+export interface ShownEffect {
+	readonly type: string;
+	readonly config?: Readonly<Record<string, unknown>>;
+}
+
 export interface Mask {
 	readonly key: string;
 	readonly type: string;
 	readonly params: Params;
+	/** Of the type EFFECT, once one is chosen. */
+	readonly effect?: ShownEffect;
 	readonly name?: string;
 }
 
@@ -38,6 +49,8 @@ export interface Layer {
 	readonly node: string;
 	readonly type: string;
 	readonly params: Params;
+	/** Of the type EFFECT, once one is chosen. */
+	readonly effect?: ShownEffect;
 	readonly name?: string;
 	readonly nodeName?: string;
 	readonly mode?: string;
@@ -127,6 +140,10 @@ function moved<Item>(items: readonly Item[], from: number, by: number): readonly
 }
 
 const nodesOf = ({ key, node, mask }: Layer) => [key, node, ...(mask ? [mask.key] : [])];
+
+/** The key of the layer that a node belongs to. */
+export const keyOfNode = ({ layers }: Look, node: string): string | undefined =>
+	layers.find((layer) => nodesOf(layer).includes(node))?.key;
 
 function paramAt(layer: Layer, node: string, param: string): Param | undefined {
 	if (node === layer.key) return layer.params[param];
@@ -259,6 +276,20 @@ export function setMask(look: Look, key: string, mask: Mask | undefined): Look {
 		const bare: { -readonly [Key in keyof Layer]: Layer[Key] } = { ...layer };
 		delete bare.mask;
 		return bare;
+	});
+}
+
+/** Which effect a layer or its mask shows, and how. */
+export function setEffect(
+	look: Look,
+	key: string,
+	part: 'params' | 'mask',
+	effect: ShownEffect
+): Look {
+	return edit(look, key, (layer) => {
+		const { mask } = layer;
+		if (part === 'params') return same(layer.effect, effect) ? layer : { ...layer, effect };
+		return !mask || same(mask.effect, effect) ? layer : { ...layer, mask: { ...mask, effect } };
 	});
 }
 

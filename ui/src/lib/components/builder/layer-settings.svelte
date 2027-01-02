@@ -2,7 +2,7 @@
 <script lang="ts">
 	import ErrorText from '../error-text.svelte';
 	import { untrack } from 'svelte';
-	import type { Layer, Param, Place } from '$lib/builder/look';
+	import { EFFECT, type Layer, type Param, type Place, type ShownEffect } from '$lib/builder/look';
 	import type { Reason } from '$lib/builder/wire';
 	import OptionControl from '$lib/components/schema-form/option-control.svelte';
 	import Fold from '$lib/components/fold.svelte';
@@ -10,6 +10,7 @@
 	import { Switch } from '$lib/components/ui/switch';
 	import { m } from '$lib/paraglide/messages.js';
 	import { parseFields, type Field } from '$lib/schema/fields';
+	import LayerEffect from './layer-effect.svelte';
 	import LayerForm, { type Shared } from './layer-form.svelte';
 	import { mixOf } from './stack';
 	import type { NodeType } from './types';
@@ -28,6 +29,8 @@
 		compact?: boolean;
 		onset: (part: Part, field: Field, value: Param) => void;
 		onstop: (part: Part, field: Field) => void;
+		/** by: the setting that changed, or the name of what was chosen. */
+		oneffect: (part: 'params' | 'mask', effect: ShownEffect, by: Field | string) => void;
 		/** A type of mask, or none. */
 		onmask: (type: string | undefined) => void;
 		oninvert: (invert: boolean) => void;
@@ -41,6 +44,7 @@
 		compact = false,
 		onset,
 		onstop,
+		oneffect,
 		onmask,
 		oninvert,
 		...shared
@@ -66,7 +70,17 @@
 					: []
 			)
 		);
-	const loose = $derived(problems.filter(({ place }) => !place?.name));
+	/** Of the effect that a part shows, by its settings. */
+	const effectErrorsOf = (part: Part) =>
+		Object.fromEntries(
+			problems.flatMap(({ message, place }) =>
+				place?.part === part && place.setting ? [[place.setting, message]] : []
+			)
+		);
+	/** About a layer as a whole, or the effect that it shows. */
+	const loose = $derived(
+		problems.filter(({ place }) => !place?.name || (place.name === EFFECT && !place.setting))
+	);
 	const mixRefused = $derived(problems.some(({ place }) => place && place.part !== 'params'));
 	const invertError = $derived(errorsOf('layer').invertMask?.message);
 	let open = $state(untrack(() => !compact));
@@ -76,7 +90,13 @@
 	{#each loose as problem, i (i)}
 		<ErrorText message={problem.message} />
 	{/each}
-	{#if type}
+	{#if type?.id === EFFECT}
+		<LayerEffect
+			shown={layer.effect}
+			errors={effectErrorsOf('params')}
+			onchange={(effect, by) => oneffect('params', effect, by)}
+		/>
+	{:else if type}
 		<LayerForm
 			{...shared}
 			{fields}
@@ -136,15 +156,23 @@
 			/>
 		{/if}
 		{#if mask}
-			<div class="border-l pl-3">
-				<LayerForm
-					{...shared}
-					fields={maskFields}
-					values={layer.mask!.params}
-					errors={errorsOf('mask')}
-					onchange={(field, value) => onset('mask', field, value)}
-					onstop={(field) => onstop('mask', field)}
-				/>
+			<div class="grid gap-4 border-l pl-3">
+				{#if mask.id === EFFECT}
+					<LayerEffect
+						shown={layer.mask!.effect}
+						errors={effectErrorsOf('mask')}
+						onchange={(effect, by) => oneffect('mask', effect, by)}
+					/>
+				{:else}
+					<LayerForm
+						{...shared}
+						fields={maskFields}
+						values={layer.mask!.params}
+						errors={errorsOf('mask')}
+						onchange={(field, value) => onset('mask', field, value)}
+						onstop={(field) => onstop('mask', field)}
+					/>
+				{/if}
 			</div>
 		{/if}
 	</Fold>

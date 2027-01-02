@@ -24,6 +24,7 @@ function pretend(on: VirtualId | null = SHELF) {
 		revision: ++revision,
 		isStale: false,
 		slowed: null,
+		slowestNode: null,
 		problem: null,
 		sound: 'live',
 		shape: STRIP

@@ -12,7 +12,7 @@
 	import { toast } from 'svelte-sonner';
 	import type { History } from '$lib/builder/history.svelte';
 	import * as looks from '$lib/builder/look';
-	import type { Layer, Look, Param, Place, Plain } from '$lib/builder/look';
+	import type { Layer, Look, Param, Place, Plain, ShownEffect } from '$lib/builder/look';
 	import type { Reason } from '$lib/builder/wire';
 	import NameDialog from '$lib/components/name-dialog.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
@@ -20,12 +20,13 @@
 	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
 	import type { Field } from '$lib/schema/fields';
+	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import DialPicker from './dial-picker.svelte';
 	import DraftBar from './draft-bar.svelte';
 	import LayerForm, { type Shared } from './layer-form.svelte';
 	import LayerList from './layer-list.svelte';
 	import LayerSettings from './layer-settings.svelte';
-	import { layerNames, settingsOf, valueAt } from './stack';
+	import { layerNames, settingsOf, typeName, valueAt } from './stack';
 	import type { DraftState, NodeType } from './types';
 
 	type Part = Place['part'];
@@ -40,7 +41,8 @@
 		/** Why LedFx refused the last change. */
 		problems?: readonly Reason[];
 		preview: Snippet;
-		draft: Omit<DraftState, 'isDark'>;
+		/** slowestNode: the node that takes the most time. */
+		draft: Omit<DraftState, 'isDark' | 'slowest'> & { slowestNode?: string };
 		onotherlight?: () => void;
 		onputback: () => void;
 		onshow: () => void;
@@ -83,8 +85,11 @@
 		...shared
 	}: Props = $props();
 
+	const ledfx = useLedFx();
+	const effectName = (type: string) => ledfx.effectName(type);
+
 	const look = $derived(history.value);
-	const names = $derived(layerNames(look.layers, types));
+	const names = $derived(layerNames(look.layers, types, effectName));
 	const typeOf = (layer: Layer) => types.find(({ id }) => id === layer.type);
 
 	const narrow = new MediaQuery('width < 48rem');
@@ -130,8 +135,15 @@
 	);
 	const refused = $derived(new Set(placed.flatMap(({ place }) => place?.key ?? [])));
 	const first = $derived(placed.find(({ place }) => place)?.place);
+	/** Of a single layer everybody knows it. */
+	const slowest = $derived(
+		draft.slowestNode && look.layers.length > 1
+			? looks.keyOfNode(look, draft.slowestNode)
+			: undefined
+	);
 	const shownDraft = $derived({
 		...draft,
+		slowest: slowest && names.get(slowest),
 		isDark: look.layers.every(({ hidden }) => hidden)
 	});
 
@@ -175,6 +187,25 @@
 		});
 	}
 
+	/** by: the setting of it that changed, or the name of the effect or preset that was chosen. */
+	function setEffect(
+		layer: Layer,
+		part: 'params' | 'mask',
+		effect: ShownEffect,
+		by: Field | string
+	) {
+		const next = looks.setEffect(look, layer.key, part, effect);
+		if (typeof by === 'string') {
+			commit(next, m.editor_layout_change_choose({ name: by }));
+			return;
+		}
+		const isNumber = typeof effect.config?.[by.key] === 'number';
+		history.change(next, {
+			what: m.editor_layout_change_setting({ setting: by.label, layer: names.get(layer.key)! }),
+			group: isNumber ? `${layer.key}.${part}.effect.${by.key}` : undefined
+		});
+	}
+
 	function stop(layer: Layer, part: Part, field: Field) {
 		const place = { key: layer.key, part, name: field.key } as Place;
 		const was = valueAt(layer, part, field.key);
@@ -203,7 +234,9 @@
 		void focus(`[data-key="${CSS.escape(selected!.key)}"] [data-part="name"]`);
 	}
 	function add(type: string) {
-		const layer = looks.newLayer(type);
+		// One of LedFx's effects lights the whole light, so the layers below would be gone.
+		const covers = type === looks.EFFECT && look.layers.length > 0;
+		const layer = { ...looks.newLayer(type), ...(covers && { mode: 'lighten' }) };
 		const name = types.find(({ id }) => id === type)?.name;
 		const what = name ? m.editor_layout_change_add({ name }) : m.editor_layout_change_add_unnamed();
 		commit(looks.add(look, layer), what);
@@ -234,9 +267,9 @@
 		renaming = { key, name: names.get(key) ?? m.stack_layer() };
 		naming = true;
 	}
-	const typeName = (key: string) => {
+	const typeNameAt = (key: string) => {
 		const layer = look.layers.find((each) => each.key === key);
-		return (layer && typeOf(layer)?.name) ?? m.stack_layer();
+		return layer ? typeName(layer, types, effectName) : m.stack_layer();
 	};
 
 	let said = $state('');
@@ -367,6 +400,7 @@
 				<div class="grid gap-3">
 					<LayerList
 						layers={look.layers}
+						{names}
 						{types}
 						selected={narrow.current ? undefined : selected?.key}
 						{refused}
@@ -433,6 +467,7 @@
 							compact={narrow.current}
 							onset={(part, field, value) => set(selected, part, field, value)}
 							onstop={(part, field) => stop(selected, part, field)}
+							oneffect={(part, effect, by) => setEffect(selected, part, effect, by)}
 							onmask={(type) =>
 								commit(
 									looks.setMask(look, selected.key, type ? looks.newMask(type) : undefined),
@@ -466,7 +501,7 @@
 	<NameDialog
 		bind:open={naming}
 		title={m.action_rename_name({ name: renaming.name })}
-		description={m.editor_layout_rename_about({ type: typeName(renaming.key) })}
+		description={m.editor_layout_rename_about({ type: typeNameAt(renaming.key) })}
 		initial={look.layers.find((layer) => layer.key === renaming?.key)?.name ?? ''}
 		optional
 		maxlength={64}

@@ -27,6 +27,8 @@ export interface EffectDraft {
 	/** The last change can't be drawn, so the one before it shows. */
 	isStale: boolean;
 	slowed: Schemas['EffectDraft']['slowed'];
+	/** The node that takes the most time, while it is slowed. */
+	slowestNode: string | null;
 	problem: Schemas['DraftProblem'] | null;
 	sound: DraftSound;
 	/** Its light's, which it keeps when it leaves that. null: it was on none, and has no picture. */
@@ -47,6 +49,7 @@ const draftOf = (draft: Schemas['EffectDraft']): EffectDraft => ({
 	revision: draft.revision,
 	isStale: draft.running_revision < draft.revision,
 	slowed: draft.slowed,
+	slowestNode: draft.slowest_node,
 	problem: draft.problem,
 	sound: draft.sound,
 	shape: draft.shape && { pixels: draft.shape.pixel_count, rows: draft.shape.rows }

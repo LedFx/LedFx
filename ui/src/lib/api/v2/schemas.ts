@@ -26,6 +26,8 @@ export interface EffectType extends PluginType {
 	usesRows: boolean;
 	/** The effects that it runs itself, such as the mask of a Blender, in the order to show them. */
 	parts: { key: string; label: string; help: string }[];
+	/** A layer of an effect that people make can show it. */
+	usableAsLayer: boolean;
 	/** Another effect can run it as one of those. */
 	usableAsPart: boolean;
 	/** And no light can. It has no presets. */
@@ -156,6 +158,7 @@ const effectTypeOf = ({
 	category_name,
 	uses_rows,
 	usable_as_part,
+	usable_as_layer,
 	parts,
 	...rest
 }: Answer['EffectSchema']): EffectType => ({
@@ -166,6 +169,7 @@ const effectTypeOf = ({
 	usesRows: uses_rows,
 	parts: parts.map(({ key, title, description }) => ({ key, label: title, help: description })),
 	usableAsPart: usable_as_part,
+	usableAsLayer: usable_as_layer,
 	onlyAsPart: false
 });
 
@@ -210,6 +214,7 @@ export async function getSchemas(): Promise<Schemas> {
 				usesRows: false,
 				parts: [],
 				usableAsPart: true,
+				usableAsLayer: false,
 				onlyAsPart: true
 			}))
 		],

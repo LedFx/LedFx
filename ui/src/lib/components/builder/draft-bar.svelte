@@ -54,6 +54,7 @@
 					draft.isStale && (draft.isOn ? m.draft_bar_stale(light) : m.draft_bar_stale_screen()),
 					draft.slowed === 'half_size' && m.draft_bar_coarser(),
 					draft.slowed === 'half_rate' && m.draft_bar_less_often(),
+					!!draft.slowed && !!draft.slowest && m.draft_bar_slowest({ name: draft.slowest }),
 					draft.isDark && (draft.isOn ? m.draft_bar_dark(light) : m.draft_bar_dark_screen())
 				].filter((note) => note !== false)
 			: []

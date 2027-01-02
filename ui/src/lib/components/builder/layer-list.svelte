@@ -14,11 +14,13 @@
 	import { Button } from '$lib/components/ui/button';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { m } from '$lib/paraglide/messages.js';
-	import { dropIndex, layerNames } from './stack';
+	import { dropIndex } from './stack';
 	import type { NodeType } from './types';
 
 	interface Props {
 		layers: readonly Layer[];
+		/** Of the layers, by their keys. */
+		names: ReadonlyMap<string, string>;
 		types: readonly NodeType[];
 		selected?: string;
 		/** The keys of layers that LedFx refused something of. */
@@ -35,6 +37,7 @@
 	}
 	let {
 		layers,
+		names,
 		types,
 		selected,
 		refused,
@@ -48,7 +51,6 @@
 	}: Props = $props();
 	const uid = $props.id();
 
-	const names = $derived(layerNames(layers, types));
 	const nameOf = (key: string) => names.get(key) ?? m.stack_layer();
 
 	let list = $state<HTMLOListElement>();

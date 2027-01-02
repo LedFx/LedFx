@@ -83,10 +83,13 @@ back to its own effect.
 
 - **Add a layer** puts another one on the stack. Drag the layers to reorder them, or
   hide one to see what it does.
+- **Effect**, the first kind of layer in that list, shows one of LedFx's own effects, such as
+  Smoke. Choose a preset or change its settings, just like on a light.
 - **Follow**, beside a setting, lets it move with the music. Choose what it follows, such as
   the kick, how far it goes and how quickly.
 - **Mask**, under **How it mixes**, shows a layer only where something else is bright, such as inside
-  a shape or a text. For hard edges instead of soft ones, lower the **Cut-off of the mask**.
+  a shape, a text or one of LedFx's own effects. For hard edges instead of soft ones, lower the
+  **Cut-off of the mask**.
 - **Test beat** plays a beat that only this effect hears, so that you can see what follows
   the sound while no music is playing.
 - **Choose settings to show…** picks which settings appear on every light that runs the effect,

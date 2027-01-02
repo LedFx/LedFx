@@ -9,15 +9,17 @@ const types = [
 	{ id: 'solid', name: 'Color', schema: {} }
 ];
 const layer = (type: string, key: string): Layer => ({ ...newLayer(type), key });
+const namesOf = (layers: readonly Layer[]) =>
+	layerNames(layers, types, (type) => ({ smoke2d: 'Smoke' })[type] ?? type);
 
 test('layers of one type are numbered from the bottom, so a new one on top keeps the others', () => {
 	const stack = [layer('waves', 'c'), layer('solid', 'b'), layer('waves', 'a')];
-	expect([...layerNames(stack, types)]).toEqual([
+	expect([...namesOf(stack)]).toEqual([
 		['c', m.stack_layer_numbered({ name: 'Waves', number: 2 })],
 		['b', 'Color'],
 		['a', 'Waves']
 	]);
-	expect(layerNames([layer('gone', 'x')], types).get('x')).toBe(m.stack_layer());
+	expect(namesOf([layer('gone', 'x')]).get('x')).toBe(m.stack_layer());
 });
 
 test('a name of its own comes before the type’s, and is numbered only when two have it', () => {
@@ -26,11 +28,20 @@ test('a name of its own comes before the type’s, and is numbered only when two
 		{ ...layer('solid', 'b'), name: 'Sea' },
 		layer('waves', 'a')
 	];
-	expect([...layerNames(stack, types).values()]).toEqual([
+	expect([...namesOf(stack).values()]).toEqual([
 		m.stack_layer_numbered({ name: 'Sea', number: 2 }),
 		'Sea',
 		'Waves'
 	]);
+});
+
+test('a layer with one of LedFx’s effects is called like it', () => {
+	const smoke = { ...layer('effect', 'a'), effect: { type: 'smoke2d' } };
+	expect([...namesOf([{ ...smoke, key: 'b' }, smoke]).values()]).toEqual([
+		m.stack_layer_numbered({ name: 'Smoke', number: 2 }),
+		'Smoke'
+	]);
+	expect(namesOf([{ ...smoke, name: 'Fog' }]).get('a')).toBe('Fog');
 });
 
 test('a row goes where its middle is dragged to', () => {
