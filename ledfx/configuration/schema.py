@@ -62,6 +62,7 @@ V2_ONLY_SETTINGS = (
     "find_devices",
     "ignored_found",
     "IgnoredFind",
+    "control_mappings",
     "hardware_id",
     "let_go",
     "beat_hold_s",

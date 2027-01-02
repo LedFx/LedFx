@@ -92,7 +92,8 @@ export class Live {
 					'schema',
 					'asset',
 					'effect_draft',
-					'song_moment'
+					'song_moment',
+					'control_mapping'
 				])
 			],
 			onReady: () => {
@@ -144,6 +145,11 @@ export class Live {
 	/** A moment in a song, at which a scene starts. */
 	onSongMomentsChanged(listener: () => void): () => void {
 		return this.#notices.on(['song_moment'], listener);
+	}
+
+	/** What a button or a fader outside LedFx does. */
+	onControlsChanged(listener: () => void): () => void {
+		return this.#notices.on(['control_mapping'], listener);
 	}
 
 	/** The presets of a type of effect. */

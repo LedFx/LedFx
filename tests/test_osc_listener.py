@@ -13,13 +13,14 @@ from pythonosc.osc_message_builder import OscMessageBuilder
 from pythonosc.tcp_client import SimpleTCPClient
 
 from ledfx import osc_connections
-from ledfx.actions import LightsOff
+from ledfx.actions import LightsOff, Outcome
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.integrations import IntegrationManager, Status, osc_control
-from ledfx.integrations.osc_control import OSCControl, Outcome
+from ledfx.integrations.osc_control import OSCControl
 from ledfx.listening import open_tcp_port
 from ledfx.osc_connections import MAX_A_SECOND
 from ledfx.trouble import TroubleCode
+from tests.test_utilities.buttons_and_faders import set_up
 from tests.test_utilities.controlled_core import controlled_core
 from tests.test_utilities.ports import port_of_its_own
 from tests.test_utilities.sentences import key_of
@@ -92,13 +93,13 @@ async def test_it_hears_udp(osc: OSCControl) -> None:
 
 @pytest.mark.parametrize("mode", ["1.0", "1.1"])
 async def test_it_hears_tcp(ledfx: MagicMock, osc: OSCControl, mode: str) -> None:
-    osc.create_mapping("/off", LightsOff(type="lights_off"))
+    set_up(ledfx, "/off", LightsOff(type="lights_off"))
     with SimpleTCPClient(HERE, osc.config.port, mode=mode) as desk:
         desk.send_message("/off", 1)
         await until(lambda: ledfx.devices.lights_off)
         desk.send_message("/a", ["text", 2.0])
         await until(lambda: newest(osc) == ("/a text", 2.0))
-    assert osc.live().messages[1].outcome == Outcome.DONE
+    assert osc.live().messages[1].did.result.outcome == Outcome.DONE
 
 
 async def test_new_settings_take_over_the_same_port(

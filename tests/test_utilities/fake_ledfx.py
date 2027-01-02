@@ -11,6 +11,7 @@ from ledfx.client_log import ClientLog
 from ledfx.configuration.migration_report import MigrationReports
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore
+from ledfx.controls.controls import Controls
 from ledfx.drawing import Drawing
 from ledfx.effects import Effect
 from ledfx.effects.audio import AudioAnalysisSource
@@ -141,6 +142,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     _load_no_servers(ledfx)
     ledfx.asset_work = AssetWork()
     ledfx.song_moments = SongMoments(ledfx)
+    ledfx.controls = Controls(ledfx)
     ledfx.updates = Updates(ledfx)
     return ledfx
 

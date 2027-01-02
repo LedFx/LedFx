@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { Finder, rangeOf, shareOf } from './osc';
+import { Finder, isInTheWay, rangeOf, shareOf } from './osc';
 
 /** What LedFx says it heard, newest first: each message, when (in seconds) and how often. */
 const heard = (...all: [message: string, at: number, times: number][]) =>
@@ -36,18 +36,35 @@ test('of two that come at once, the first one counts', () => {
 });
 
 test('the range is the smallest usual one that holds what came', () => {
-	const full = (high: number) => rangeOf(0, high).fullAt;
+	const full = (high: number) => rangeOf(0, high).atTop;
 	expect([0, 0.4, 1, 1.5, 100, 101, 127, 128, 255, 1000].map(full)).toEqual([
 		1, 1, 1, 100, 100, 127, 127, 255, 255, 1000
 	]);
-	expect(rangeOf(0.3, 0.4)).toEqual({ darkAt: 0, fullAt: 1 });
-	expect(rangeOf(-60, 0)).toEqual({ darkAt: -60, fullAt: 0 });
+	expect(rangeOf(0.3, 0.4)).toEqual({ atBottom: 0, atTop: 1 });
+	expect(rangeOf(-60, 0)).toEqual({ atBottom: -60, atTop: 0 });
 	// Dark and full can't be the same number.
-	expect(rangeOf(-3, -3)).toEqual({ darkAt: -3, fullAt: 1 });
+	expect(rangeOf(-3, -3)).toEqual({ atBottom: -3, atTop: 1 });
 });
 
 test('a value is a share of the range, also of one that is upside down', () => {
-	expect(shareOf(50, { darkAt: 0, fullAt: 100 })).toBe(0.5);
-	expect(shareOf(25, { darkAt: 100, fullAt: 0 })).toBe(0.75);
-	expect(shareOf(300, { darkAt: 0, fullAt: 100 })).toBe(1);
+	expect(shareOf(50, { atBottom: 0, atTop: 100 })).toBe(0.5);
+	expect(shareOf(25, { atBottom: 100, atTop: 0 })).toBe(0.75);
+	expect(shareOf(300, { atBottom: 0, atTop: 100 })).toBe(1);
+});
+
+test('a fader can do several things, and a button one', () => {
+	const brightness = { does: 'brightness', light: null } as const;
+	const speed = { does: 'slider', light: 'x', slider: { setting: 'speed', effect: null } } as const;
+	const scene = { does: 'scene', light: null } as const;
+	const notChosen = { light: null };
+	expect(isInTheWay(brightness, brightness)).toBe(true);
+	expect(isInTheWay(speed, { ...speed })).toBe(true);
+	expect(isInTheWay(scene, brightness)).toBe(true);
+	expect(isInTheWay(speed, scene)).toBe(true);
+	expect(isInTheWay(notChosen, scene)).toBe(true);
+	expect(isInTheWay(notChosen, speed)).toBe(false);
+	expect(isInTheWay(brightness, speed)).toBe(false);
+	expect(isInTheWay(brightness, { ...brightness, light: 'x' })).toBe(false);
+	expect(isInTheWay(speed, { ...speed, slider: { setting: 'blur', effect: null } })).toBe(false);
+	expect(isInTheWay(speed, { ...speed, slider: { setting: 'speed', effect: 'scan' } })).toBe(false);
 });

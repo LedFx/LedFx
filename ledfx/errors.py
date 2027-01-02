@@ -76,6 +76,9 @@ _NOT_FOUND = {
     "Built-in asset": Sentence(
         "builtin_picture_not_found", "Built-in picture '{id}' not found"
     ),
+    "Control mapping": Sentence(
+        "control_mapping_not_found", "Control mapping '{id}' not found"
+    ),
     "Device": Sentence("device_not_found", "Device '{id}' not found"),
     "Draft": Sentence(
         "tried_out_effect_not_found", "No effect '{id}' is being tried out"

@@ -17691,6 +17691,15 @@
             "$ref": "#/$defs/EffectDefinition"
           }
         },
+        "control_mappings": {
+          "title": "Control mappings",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
         "find_devices": {
           "title": "Look for devices",
           "description": "LedFx listens for devices on your network, and searches now and then. It doesn't add any automatically.",

@@ -15,6 +15,7 @@ import pytest
 
 from ledfx.assets import Assets
 from ledfx.configuration.store import ConfigStore
+from ledfx.controls.controls import Controls
 from ledfx.devices import DeviceManager
 from ledfx.drafts import Drafts
 from ledfx.flashes import Flashes
@@ -90,11 +91,17 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "stored_mappings",
         "with_ids",
     },
+    Controls: {
+        "get_or_raise",
+        "is_set_up",
+        "is_working",
+        "mappings",
+        "naming_scene",
+        "naming_virtuals",
+        "state",
+    },
     OSCControl: {
         "live",
-        "is_working",
-        "mapping",
-        "mappings",
         # Its own tasks on the loop call these.
         "read_tcp",
         "read_udp",

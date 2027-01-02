@@ -1,0 +1,198 @@
+"""/api/v2/control-mappings: what the buttons and faders outside LedFx do."""
+
+from collections.abc import Iterator
+from unittest.mock import MagicMock
+
+import pytest
+
+from tests.api_v2.virtuals_client import (
+    IDS,
+    NO_VIRTUAL,
+    Client,
+    core_of,
+    expect_problem,
+)
+from tests.test_utilities.controlled_core import PAD_SET, controlled_core
+from tests.test_utilities.virtuals_core import enter_safe_mode
+
+URL = "/api/v2/control-mappings"
+FADER: dict[str, object] = {
+    "control": {"type": "osc", "message": "/1/fader1"},
+    "action": {"type": "brightness", "virtual_id": IDS.bird},
+}
+OFF: dict[str, object] = {
+    "control": {"type": "osc", "message": "/off"},
+    "action": {"type": "lights_off"},
+}
+SPEED: dict[str, object] = {
+    "type": "effect_slider",
+    "virtual_id": IDS.bird,
+    "setting": "speed",
+}
+
+
+@pytest.fixture
+def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
+    yield from controlled_core(monkeypatch, IDS)
+
+
+async def created(client: Client, body: object) -> dict[str, object]:
+    resp = await client.post(URL, json=body)
+    assert resp.status == 201, await resp.text()
+    mapping: dict[str, object] = await resp.json()
+    return mapping
+
+
+def of_fader(**sends: float) -> dict[str, object]:
+    return {"type": "osc", "message": "/1/fader1", **sends}
+
+
+async def test_a_mapping_from_first_to_last(v2_client: Client) -> None:
+    fader = await created(v2_client, FADER)
+    assert fader == {
+        "id": fader["id"],
+        "active": True,
+        "control": of_fader(sends_at_bottom=0, sends_at_top=1),
+        "action": FADER["action"],
+    }
+    off = await created(v2_client, OFF)
+    assert off["action"] == {"type": "lights_off", "when_pressed": "switch"}
+    assert await (await v2_client.get(URL)).json() == [fader, off]
+
+    one = f"{URL}/{fader['id']}"
+    assert await (await v2_client.get(one)).json() == fader
+    control = of_fader(sends_at_bottom=0, sends_at_top=100)
+    resp = await v2_client.patch(one, json={"control": control, "active": False})
+    assert resp.status == 200, await resp.text()
+    assert await resp.json() == {**fader, "control": control, "active": False}
+    resp = await v2_client.patch(
+        one, json={"action": {"type": "start_scene", "scene_id": "red"}}
+    )
+    changed = await resp.json()
+    assert changed["action"] == {"type": "start_scene", "scene_id": "red"}
+    assert changed["control"] == control
+
+    assert (await v2_client.delete(one)).status == 204
+    assert await (await v2_client.get(URL)).json() == [off]
+    await expect_problem(await v2_client.get(one), 404, "not-found")
+    await expect_problem(await v2_client.patch(one, json={}), 404, "not-found")
+    await expect_problem(await v2_client.delete(one), 404, "not-found")
+
+
+async def test_a_fader_keeps_its_range(v2_client: Client) -> None:
+    """One that isn't given is the one the fader has."""
+    first = await created(v2_client, {**FADER, "control": of_fader(sends_at_top=100)})
+    second = await created(v2_client, {**FADER, "action": SPEED})
+    assert second["control"] == first["control"]
+    resp = await v2_client.patch(
+        f"{URL}/{second['id']}", json={"control": of_fader(sends_at_top=127)}
+    )
+    assert (await resp.json())["control"]["sends_at_top"] == 127
+    one = await (await v2_client.get(f"{URL}/{first['id']}")).json()
+    assert one["control"]["sends_at_top"] == 127
+
+
+async def test_one_end_of_a_range(v2_client: Client) -> None:
+    """The other one is that of the fader, or the usual one."""
+    resp = await v2_client.post(
+        URL, json={**FADER, "control": of_fader(sends_at_bottom=1)}
+    )
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"][:2] == ["body", "control"]
+    first = await created(
+        v2_client, {**FADER, "control": of_fader(sends_at_bottom=2, sends_at_top=100)}
+    )
+    one = f"{URL}/{first['id']}"
+    resp = await v2_client.patch(one, json={"control": of_fader(sends_at_bottom=1)})
+    assert (await resp.json())["control"] == of_fader(
+        sends_at_bottom=1, sends_at_top=100
+    )
+    for refused in (
+        await v2_client.patch(one, json={"control": of_fader(sends_at_top=1)}),
+        await v2_client.post(
+            URL, json={"action": SPEED, "control": of_fader(sends_at_top=1)}
+        ),
+    ):
+        problem = await expect_problem(refused, 422, "validation")
+        assert problem["errors"][0]["loc"][:2] == ["body", "control"]
+
+
+@pytest.mark.parametrize(
+    ("action", "field"),
+    [
+        ({"type": "start_scene", "scene_id": "gone"}, "scene_id"),
+        ({"type": "start_playlist", "playlist_id": "gone"}, "playlist_id"),
+        ({"type": "press_pad", "pad_set_id": "gone", "pad_index": 0}, "pad_set_id"),
+        ({"type": "press_pad", "pad_set_id": PAD_SET, "pad_index": 4}, "pad_index"),
+        ({"type": "brightness", "virtual_id": NO_VIRTUAL}, "virtual_id"),
+        ({**SPEED, "virtual_id": NO_VIRTUAL}, "virtual_id"),
+        ({**SPEED, "effect_type": "gone"}, "effect_type"),
+        ({**SPEED, "effect_type": "bar", "setting": "mode"}, "setting"),
+        ({"type": "effect_slider"}, "setting"),
+        ({"type": "start_scene"}, "scene_id"),
+        ({"type": "lights_off", "when_pressed": "never"}, "when_pressed"),
+    ],
+)
+async def test_what_an_action_needs(
+    v2_client: Client, action: dict[str, object], field: str
+) -> None:
+    there = await created(v2_client, OFF)
+    for resp in (
+        await v2_client.post(URL, json={**FADER, "action": action}),
+        await v2_client.patch(f"{URL}/{there['id']}", json={"action": action}),
+    ):
+        problem = await expect_problem(resp, 422, "validation")
+        assert problem["errors"][0]["loc"] == ["body", "action", field]
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"control": {"type": "osc", "message": "off"}},
+        {"control": {"type": "osc", "message": "/" + "a" * 200}},
+        {"control": of_fader(sends_at_bottom=1, sends_at_top=1)},
+        {"control": {"type": "piano", "key": 7}},
+        {"action": {"type": "restart"}},
+        {"does": "more"},
+    ],
+)
+async def test_what_is_refused(v2_client: Client, changes: dict[str, object]) -> None:
+    resp = await v2_client.post(URL, json={**OFF, **changes})
+    await expect_problem(resp, 422, "validation")
+
+
+async def test_a_button_that_is_taken(v2_client: Client) -> None:
+    off = await created(v2_client, OFF)
+    fader = await created(v2_client, FADER)
+    control = {"type": "osc", "message": " /off "}
+    for resp in (
+        await v2_client.post(URL, json={**FADER, "control": control}),
+        await v2_client.patch(f"{URL}/{fader['id']}", json={"control": control}),
+    ):
+        problem = await expect_problem(resp, 409, "conflict")
+        assert problem["message"]["key"] == "control_taken"
+        assert problem["in_use_by"] == {"kind": "control_mapping", "id": off["id"]}
+
+
+async def test_what_is_gone_can_get_another_one(v2_client: Client) -> None:
+    fader = await created(v2_client, FADER)
+    core_of(v2_client).virtuals.destroy(IDS.bird)
+    assert await (await v2_client.get(URL)).json() == [fader]
+    one = f"{URL}/{fader['id']}"
+    assert (await v2_client.patch(one, json={"active": False})).status == 200
+    other = {"type": "brightness", "virtual_id": IDS.mirror}
+    resp = await v2_client.patch(one, json={"action": other})
+    assert (await resp.json())["action"] == other
+
+
+async def test_safe_mode(v2_client: Client) -> None:
+    off = await created(v2_client, OFF)
+    enter_safe_mode(core_of(v2_client))
+    one = f"{URL}/{off['id']}"
+    for resp in (
+        await v2_client.post(URL, json=FADER),
+        await v2_client.patch(one, json={"active": False}),
+        await v2_client.delete(one),
+    ):
+        await expect_problem(resp, 409, "safe-mode")
+    assert await (await v2_client.get(URL)).json() == [off]

@@ -142,6 +142,8 @@ class SceneRemoval:
     song_moment_ids: list[str]
     # The ids of what each integration drops, by the integration's id.
     integration_entries: dict[str, list[str]]
+    # Of the buttons that start it. They stay, and do nothing.
+    control_mapping_ids: list[str]
     is_startup_scene: bool
     is_silence_scene: bool
     # Whether one of the deleted playlists is the startup playlist.
@@ -696,6 +698,7 @@ class SceneManager:
                 if moment.scene_id == scene_id
             ],
             integration_entries=self._ledfx.integrations.entries_for_scene(scene_id),
+            control_mapping_ids=self._ledfx.controls.naming_scene(scene_id),
             is_startup_scene=config.startup_scene_id == scene_id,
             is_silence_scene=config.silence_scene.scene_id == scene_id,
             takes_startup_playlist=config.startup_playlist_id in emptied,

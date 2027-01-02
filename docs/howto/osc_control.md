@@ -110,3 +110,7 @@ heard, set **Listen on** to `127.0.0.1`, under **Advanced**.
 In Docker, that only works with `network_mode: host`. If you list the ports yourself, leave **Listen on** at `0.0.0.0` and
 write `127.0.0.1:8000:8000/udp` in the list, and the same with `/tcp` for TCP. This needs Docker 28 or newer: with an
 older one, other devices on your network can still send to LedFx. Other containers in the same Docker network always can.
+
+## If you go back to LedFx 3.0
+
+LedFx 3.0 has no OSC control, and removes what you set up here, so first make a copy of `config.json`.

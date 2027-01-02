@@ -15,6 +15,7 @@ from ledfx.configuration.models import (
     SongMoment,
     Venue,
 )
+from ledfx.controls.controls import Controls
 from ledfx.integrations import IntegrationManager
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.playlists import PlaylistManager
@@ -58,6 +59,7 @@ ON_STAGE = "dmx_stage00000"
 UNUSABLE = "dmx_br0ken0000"
 AT_PARTY = "mom_0000000001"
 AT_CALM = "mom_0000000002"
+BUTTON, FADER = "ctl_0000000001", "ctl_0000000002"
 RAINBOW: dict[str, object] = {"type": "rainbow", "config": {}}
 SHOWS_BIRD: dict[str, object] = {
     "type": "radial",
@@ -72,6 +74,7 @@ NOTHING: dict[str, object] = {
     "now_playing": [],
     "dmx_mappings": [],
     "integration_ids": [],
+    "control_mapping_ids": [],
 }
 
 
@@ -150,6 +153,19 @@ def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
         core.playlists = PlaylistManager(core)
         core.venues = VenueManager(core)
         core.now_playing = NowPlayingService(core)
+        config.control_mappings = [
+            {
+                "id": BUTTON,
+                "control": {"type": "osc", "message": "/party"},
+                "action": {"type": "start_scene", "scene_id": PARTY},
+            },
+            {
+                "id": FADER,
+                "control": {"type": "osc", "message": "/fader"},
+                "action": {"type": "brightness", "virtual_id": IDS.bird},
+            },
+        ]
+        core.controls = Controls(core)
         core.integrations = IntegrationManager(core)
         core.integrations.create_from_config(config.integrations)
         yield core
@@ -195,6 +211,7 @@ async def test_removing_a_virtual(v2_client: Client) -> None:
         "pad_set_ids": [STAGE],
         "now_playing": ["gradient", "album_art"],
         "dmx_mappings": [{"integration_id": LIGHTING_DESK, "entry_ids": [ON_BIRD]}],
+        "control_mapping_ids": [FADER],
     }
 
     await delete(v2_client, BIRD)
@@ -292,6 +309,7 @@ async def test_removing_a_scene(v2_client: Client) -> None:
             {"integration_id": DESK, "entry_ids": [to_party]},
         ],
         "song_moment_ids": [AT_PARTY],
+        "control_mapping_ids": [BUTTON],
         "startup_scene": True,
         "startup_playlist": True,
         "silence_scene": True,
@@ -317,6 +335,7 @@ async def test_removing_a_scene_that_nothing_uses(v2_client: Client) -> None:
         "shortened_playlist_ids": [],
         "integrations": [],
         "song_moment_ids": [],
+        "control_mapping_ids": [],
         "startup_scene": False,
         "startup_playlist": False,
         "silence_scene": False,

@@ -15,6 +15,7 @@ const nothing = {
 	venues: [],
 	nowPlaying: [],
 	dmxLinks: 0,
+	hasControls: false,
 	integrations: []
 } as Removal;
 
@@ -32,6 +33,7 @@ test('names what goes and what changes, one line for each', () => {
 		venues: ['hall'],
 		nowPlaying: ['gradient', 'album_art'],
 		dmxLinks: 2,
+		hasControls: true,
 		integrations: ['wled']
 	} as unknown as Removal;
 	expect(removalSentences(removal, nameOf)).toEqual([
@@ -43,6 +45,7 @@ test('names what goes and what changes, one line for each', () => {
 		m.removal_now_playing_gradient(),
 		m.removal_now_playing_artwork(),
 		m.removal_dmx_links({ count: 2 }),
+		m.removal_controls_light(),
 		m.removal_integrations({ count: 1, names: firstNames(['WLED'], 3) })
 	]);
 });
@@ -67,6 +70,7 @@ test('says what a scene takes with it', () => {
 		playlists: ['encore'],
 		shorter: ['friday', 'night'],
 		songMoments: 2,
+		hasControls: true,
 		triggers: { from: ['desk'], count: 3 },
 		isStartup: true,
 		isStartupPlaylist: true,
@@ -76,6 +80,7 @@ test('says what a scene takes with it', () => {
 		m.removal_playlists({ count: 1, names: firstNames(['ENCORE'], 3) }),
 		m.removal_shorter_playlists({ count: 2, names: firstNames(['FRIDAY', 'NIGHT'], 3) }),
 		m.removal_song_moments({ count: 2 }),
+		m.removal_controls_scene(),
 		m.removal_triggers({ count: 3, names: firstNames(['DESK'], 3) }),
 		m.removal_startup(),
 		m.removal_startup_playlist(),

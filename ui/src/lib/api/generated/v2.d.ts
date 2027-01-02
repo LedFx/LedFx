@@ -378,6 +378,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/control-mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what buttons and faders do.
+         * @description The scene, playlist, pad, light or effect of one can be gone: it stays, and does
+         *     nothing until it gets another one.
+         */
+        get: operations["list_control_mappings"];
+        put?: never;
+        /**
+         * Have a button or a fader do something.
+         * @description GET /integrations/{integration_id}/osc lists the OSC messages that come. A button
+         *     does one thing. A fader can have several mappings, each for another virtual, setting
+         *     or effect. What can't be beside the one that is there is a 409.
+         */
+        post: operations["create_control_mapping"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/control-mappings/{control_mapping_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read what one button or fader does. */
+        get: operations["get_control_mapping"];
+        put?: never;
+        post?: never;
+        /** Delete a mapping: its button or fader no longer does this. */
+        delete: operations["delete_control_mapping"];
+        options?: never;
+        head?: never;
+        /**
+         * Change what a button or a fader does, or which one does it, or switch it off.
+         * @description A control and an action take the place of the whole old one.
+         */
+        patch: operations["update_control_mapping"];
+        trace?: never;
+    };
     "/api/v2/devices": {
         parameters: {
             query?: never;
@@ -1727,54 +1776,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/api/v2/integrations/{integration_id}/osc-mappings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List what each message does.
-         * @description The scene, playlist, pad or light of one can be gone: then the message does
-         *     nothing. An integration of another type has none: a 404.
-         */
-        get: operations["list_osc_mappings"];
-        put?: never;
-        /**
-         * Have an OSC message do something.
-         * @description GET /integrations/{integration_id}/osc lists the messages that come. One message
-         *     does one thing: a second mapping of it is a 409.
-         */
-        post: operations["create_osc_mapping"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/integrations/{integration_id}/osc-mappings/{osc_mapping_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Read what one message does. */
-        get: operations["get_osc_mapping"];
-        put?: never;
-        post?: never;
-        /** Delete a mapping: its message does nothing any more. */
-        delete: operations["delete_osc_mapping"];
-        options?: never;
-        head?: never;
-        /**
-         * Change what a message does, or which message does it, or switch it off.
-         * @description An action takes the place of the whole old one.
-         */
-        patch: operations["update_osc_mapping"];
         trace?: never;
     };
     "/api/v2/integrations/{integration_id}/speakers": {
@@ -4979,6 +4980,52 @@ export interface components {
             ip: string | null;
             /** Name */
             name: string | null;
+        };
+        /**
+         * ControlMapping
+         * @description What one button or fader does, as LedFx stores it.
+         */
+        ControlMapping: {
+            /** Action */
+            action: components["schemas"]["StartScene"] | components["schemas"]["StartPlaylist"] | components["schemas"]["NextScene"] | components["schemas"]["StopPlaylist"] | components["schemas"]["LightsOff"] | components["schemas"]["PressPad"] | components["schemas"]["Brightness"] | components["schemas"]["EffectSlider"];
+            /**
+             * Active
+             * @default true
+             */
+            active?: boolean;
+            control: WithRequired<components["schemas"]["OscControl"], "type" | "message" | "sends_at_bottom" | "sends_at_top">;
+            /** ID */
+            id: string;
+        };
+        /**
+         * ControlMappingBody
+         * @description POST and PATCH /control-mappings.
+         */
+        ControlMappingBody: {
+            /**
+             * Action
+             * @description What LedFx does. brightness and effect_slider are for a fader, and the others are for a button
+             */
+            action: components["schemas"]["StartScene"] | components["schemas"]["StartPlaylist"] | components["schemas"]["NextScene"] | components["schemas"]["StopPlaylist"] | components["schemas"]["LightsOff"] | components["schemas"]["PressPad"] | components["schemas"]["Brightness"] | components["schemas"]["EffectSlider"];
+            /** Active */
+            active?: boolean;
+            /** @description The button or the fader. What a fader sends at its bottom and top is the same for all its mappings: leave it out to keep it, and a change is one for all of them */
+            control: components["schemas"]["OscControl"];
+        };
+        /**
+         * ControlMappingBody
+         * @description POST and PATCH /control-mappings.
+         */
+        ControlMappingBodyPartial: {
+            /**
+             * Action
+             * @description What LedFx does. brightness and effect_slider are for a fader, and the others are for a button
+             */
+            action?: components["schemas"]["StartScene"] | components["schemas"]["StartPlaylist"] | components["schemas"]["NextScene"] | components["schemas"]["StopPlaylist"] | components["schemas"]["LightsOff"] | components["schemas"]["PressPad"] | components["schemas"]["Brightness"] | components["schemas"]["EffectSlider"];
+            /** Active */
+            active?: boolean;
+            /** @description The button or the fader. What a fader sends at its bottom and top is the same for all its mappings: leave it out to keep it, and a change is one for all of them */
+            control?: components["schemas"]["OscControl"];
         };
         /**
          * CopyEffect
@@ -16660,6 +16707,40 @@ export interface components {
             type: string;
         };
         /**
+         * EffectSlider
+         * @description A number of the effect that a light runs, whichever that is, or of the effects of
+         *     all lights. Those without such a slider stay as they are.
+         */
+        EffectSlider: {
+            /**
+             * Effect type
+             * @description Move it only while the light runs this effect. Null for every effect that has such a slider
+             */
+            effect_type?: string | null;
+            /**
+             * From share
+             * @description Where on the slider the fader is at its bottom: 0 is the slider's lowest value, and 1 its highest. It can be more than to_share
+             */
+            from_share?: number;
+            /**
+             * Setting
+             * @description Its name in the config of the effects: speed
+             */
+            setting: string;
+            /**
+             * To share
+             * @description Where on the slider the fader is at its top
+             */
+            to_share?: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "effect_slider";
+            /** Light */
+            virtual_id?: string | null;
+        };
+        /**
          * EffectStarted
          * @description The effect that a virtual runs now, and the lights that LedFx switched off
          *     for it.
@@ -19475,6 +19556,18 @@ export interface components {
             r?: number;
         };
         /**
+         * MappingDid
+         * @description What one mapping of a button or a fader did last.
+         */
+        MappingDid: {
+            /** Control mapping */
+            control_mapping_id: string;
+            /** @description switched_off, when it is; nothing, when it did nothing yet, as with a button that was only let go; not_now, when it isn't for the effects that run now, or another mapping of the same fader goes first; done; or failed */
+            outcome: components["schemas"]["Outcome"];
+            /** @description Why it failed, or did nothing with the effects that run now */
+            why: components["schemas"]["WhyNot"] | null;
+        };
+        /**
          * MappingUpdate
          * @description PATCH /integrations/{integration_id}/mappings/{mapping_id}: any of these
          *     that the mapping's type has. The type stays: PUT a mapping of another type in
@@ -20211,6 +20304,32 @@ export interface components {
             type: "object";
         };
         /**
+         * OscControl
+         * @description A button or a fader that sends an OSC message.
+         */
+        OscControl: {
+            /**
+             * Message
+             * @description The address, and behind it the texts that come with it, each after a space: /1/push1, or /13.13.1.6.1 Flash
+             */
+            message: string;
+            /**
+             * Sends at bottom
+             * @description What a fader sends at its bottom. It can be more than at its top. Buttons don't use it
+             */
+            sends_at_bottom?: number;
+            /**
+             * Sends at top
+             * @description What a fader sends at its top
+             */
+            sends_at_top?: number;
+            /**
+             * Type
+             * @constant
+             */
+            type: "osc";
+        };
+        /**
          * OscHeardMessage
          * @description A message, and what it did.
          */
@@ -20222,11 +20341,16 @@ export interface components {
              */
             last_heard_at: string;
             /**
+             * Mappings
+             * @description What each mapping with this message did last
+             */
+            mappings: components["schemas"]["MappingDid"][];
+            /**
              * Message
-             * @description As a mapping names it
+             * @description As the control of a mapping names it
              */
             message: string;
-            /** @description What came of it: not_set_up, when no mapping has it; switched_off, when its mapping is; nothing, when it did nothing yet, as a button that was only let go; done; or failed */
+            /** @description What came of it: not_set_up, when no mapping has it, or as in mappings. Of several, it is the first of done, failed, not_now, nothing and switched_off */
             outcome: components["schemas"]["Outcome"];
             /**
              * Times
@@ -20239,95 +20363,7 @@ export interface components {
              */
             value: number | null;
             /** @description Why it failed */
-            why: components["schemas"]["OscReason"] | null;
-        };
-        /**
-         * OscMapping
-         * @description What one message does, as LedFx stores it.
-         */
-        OscMapping: {
-            /** Action */
-            action: components["schemas"]["StartScene"] | components["schemas"]["StartPlaylist"] | components["schemas"]["NextScene"] | components["schemas"]["StopPlaylist"] | components["schemas"]["LightsOff"] | components["schemas"]["PressPad"] | components["schemas"]["Brightness"];
-            /**
-             * Active
-             * @default true
-             */
-            active?: boolean;
-            /**
-             * Dark at
-             * @description What a fader sends at 0%. It can be more than at 100%. Only the brightness reads it
-             * @default 0
-             */
-            dark_at?: number;
-            /**
-             * Full at
-             * @description What a fader sends at 100%
-             * @default 1
-             */
-            full_at?: number;
-            /** ID */
-            id: string;
-            /**
-             * Message
-             * @description The address, and behind it the texts that come with it, each after a space: /1/push1, or /13.13.1.6.1 Flash
-             */
-            message: string;
-        };
-        /**
-         * OscMappingBody
-         * @description POST and PATCH /integrations/{integration_id}/osc-mappings.
-         */
-        OscMappingBody: {
-            /**
-             * Action
-             * @description What LedFx does. brightness is for a fader, and the others are for a button
-             */
-            action: components["schemas"]["StartScene"] | components["schemas"]["StartPlaylist"] | components["schemas"]["NextScene"] | components["schemas"]["StopPlaylist"] | components["schemas"]["LightsOff"] | components["schemas"]["PressPad"] | components["schemas"]["Brightness"];
-            /** Active */
-            active?: boolean;
-            /**
-             * Dark at
-             * @description What a fader sends at 0%. It can be more than at 100%. Only the brightness reads it
-             */
-            dark_at?: number;
-            /**
-             * Full at
-             * @description What a fader sends at 100%
-             */
-            full_at?: number;
-            /**
-             * Message
-             * @description The address, and behind it the texts that come with it, each after a space: /1/push1, or /13.13.1.6.1 Flash
-             */
-            message: string;
-        };
-        /**
-         * OscMappingBody
-         * @description POST and PATCH /integrations/{integration_id}/osc-mappings.
-         */
-        OscMappingBodyPartial: {
-            /**
-             * Action
-             * @description What LedFx does. brightness is for a fader, and the others are for a button
-             */
-            action?: components["schemas"]["StartScene"] | components["schemas"]["StartPlaylist"] | components["schemas"]["NextScene"] | components["schemas"]["StopPlaylist"] | components["schemas"]["LightsOff"] | components["schemas"]["PressPad"] | components["schemas"]["Brightness"];
-            /** Active */
-            active?: boolean;
-            /**
-             * Dark at
-             * @description What a fader sends at 0%. It can be more than at 100%. Only the brightness reads it
-             */
-            dark_at?: number;
-            /**
-             * Full at
-             * @description What a fader sends at 100%
-             */
-            full_at?: number;
-            /**
-             * Message
-             * @description The address, and behind it the texts that come with it, each after a space: /1/push1, or /13.13.1.6.1 Flash
-             */
-            message?: string;
+            why: components["schemas"]["WhyNot"] | null;
         };
         /**
          * OscPort
@@ -20337,27 +20373,14 @@ export interface components {
             /** Listens */
             listens: boolean;
             /** @description Null when it listens, and while the integration is off */
-            why_not: components["schemas"]["OscReason"] | null;
-        };
-        /**
-         * OscReason
-         * @description Why something does not work.
-         */
-        OscReason: {
-            /** @description Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
-            message: components["schemas"]["MessageKey"] | null;
-            /**
-             * Reason
-             * @description A sentence for people, in English
-             */
-            reason: string;
+            why_not: components["schemas"]["WhyNot"] | null;
         };
         /**
          * Outcome
-         * @description What a message did last.
+         * @description What came of a button or a fader, the last time that somebody used it.
          * @enum {string}
          */
-        Outcome: "not_set_up" | "switched_off" | "nothing" | "done" | "failed";
+        Outcome: "not_set_up" | "switched_off" | "nothing" | "not_now" | "done" | "failed";
         /**
          * Pad
          * @description What a pad gives the lights: a color or a gradient.
@@ -21136,6 +21159,11 @@ export interface components {
              */
             changed_virtual_ids: string[];
             /**
+             * Control mappings
+             * @description What buttons and faders do with a deleted virtual. These mappings stay, and do nothing until they get another one
+             */
+            control_mapping_ids: string[];
+            /**
              * Devices
              * @description The devices that are deleted. A device takes each other device with it whose own virtual would be left without pixels, and a device's own virtual takes the device
              */
@@ -21434,6 +21462,11 @@ export interface components {
          * @description What goes and what changes when a scene is deleted.
          */
         SceneRemoval: {
+            /**
+             * Control mappings
+             * @description The mappings of the buttons that start it. They stay, and do nothing until they get another scene
+             */
+            control_mapping_ids: string[];
             /**
              * Integrations
              * @description The listeners that are deleted
@@ -23201,6 +23234,19 @@ export interface components {
             what_to_do: string;
         };
         /**
+         * WhyNot
+         * @description Why something does not work.
+         */
+        WhyNot: {
+            /** @description Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
+            message: components["schemas"]["MessageKey"] | null;
+            /**
+             * Reason
+             * @description A sentence for people, in English
+             */
+            reason: string;
+        };
+        /**
          * Widget
          * @description A widget on QLC+'s virtual console that LedFx can send a value to.
          */
@@ -24650,6 +24696,388 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_control_mappings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlMapping"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_control_mapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControlMappingBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlMapping"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_control_mapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                control_mapping_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlMapping"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_control_mapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                control_mapping_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_control_mapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                control_mapping_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControlMappingBodyPartial"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlMapping"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31334,413 +31762,6 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    list_osc_mappings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                integration_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OscMapping"][];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    create_osc_mapping: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                integration_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OscMappingBody"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OscMapping"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Request Entity Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unsupported Media Type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    get_osc_mapping: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                integration_id: string;
-                osc_mapping_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OscMapping"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    delete_osc_mapping: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                integration_id: string;
-                osc_mapping_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Request Entity Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unsupported Media Type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    update_osc_mapping: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                integration_id: string;
-                osc_mapping_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OscMappingBodyPartial"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OscMapping"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Request Entity Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unsupported Media Type */
-            415: {
                 headers: {
                     [name: string]: unknown;
                 };

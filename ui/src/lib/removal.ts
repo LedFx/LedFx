@@ -29,7 +29,7 @@ export function removalSentences(
 	nameOf: NameOf,
 	isOwn: (light: Removal['lights'][number]) => boolean = () => false
 ): string[] {
-	const { devices, lights, dmxLinks } = removal;
+	const { devices, lights, dmxLinks, hasControls } = removal;
 	const others = lights.filter((id) => !isOwn(id));
 	return [
 		...(others.length < lights.length ? [m.removal_own_light()] : []),
@@ -40,17 +40,19 @@ export function removalSentences(
 		...about(removal.venues, nameOf, m.removal_venues),
 		...removal.nowPlaying.map((part) => NOW_PLAYING[part]()),
 		...(dmxLinks > 0 ? [m.removal_dmx_links({ count: dmxLinks })] : []),
+		...(hasControls ? [m.removal_controls_light()] : []),
 		...about(removal.integrations, nameOf, m.removal_integrations)
 	];
 }
 
 export function sceneRemovalSentences(removal: SceneRemoval, nameOf: NameOf): string[] {
-	const { songMoments, triggers } = removal;
+	const { songMoments, hasControls, triggers } = removal;
 	const { count, from } = triggers;
 	return [
 		...about(removal.playlists, nameOf, m.removal_playlists),
 		...about(removal.shorter, nameOf, m.removal_shorter_playlists),
 		...(songMoments > 0 ? [m.removal_song_moments({ count: songMoments })] : []),
+		...(hasControls ? [m.removal_controls_scene()] : []),
 		...about(from, nameOf, ({ names }) => m.removal_triggers({ count, names })),
 		...(removal.isStartup ? [m.removal_startup()] : []),
 		...(removal.isStartupPlaylist ? [m.removal_startup_playlist()] : []),

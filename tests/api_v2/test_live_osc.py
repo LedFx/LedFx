@@ -15,6 +15,7 @@ from ledfx.osc_messages import OscMessage
 from tests.api_v2.live_client import LiveClient, greeted
 from tests.api_v2.virtuals_client import IDS, Client
 from tests.test_osc_listener import settings, settled
+from tests.test_utilities.buttons_and_faders import set_up
 from tests.test_utilities.controlled_core import controlled_core
 from tests.test_utilities.ports import port_of_its_own
 from tests.test_utilities.virtuals_core import deliver_events
@@ -83,7 +84,7 @@ async def test_what_is_there_comes_first_and_then_each_change(
     assert isinstance(why_not, dict)
     assert why_not["why_not"]["message"]["key"] == "port_in_use"
 
-    osc.create_mapping("/go", NextScene(type="next_scene"))
+    set_up(v2_ledfx, "/go", NextScene(type="next_scene"))
     osc.take(OscMessage("/go", None))
     osc.take(OscMessage("/clock", 1.0))
     last = [("/clock", 1, "not_set_up"), ("/go", 2, "failed")]

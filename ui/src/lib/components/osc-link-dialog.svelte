@@ -29,8 +29,8 @@
 		/** What LedFx heard, newest first. Not there until it has told. */
 		heard: OscHeard[] | undefined;
 		isListening: boolean;
-		/** What else has this message. */
-		takenBy: (message: string) => string | undefined;
+		/** What else has its message, and can't be beside it. */
+		takenBy: (link: OscDraft) => string | undefined;
 		save: (link: OscDraft) => Promise<void>;
 	}
 	let {
@@ -113,7 +113,7 @@
 		if (!last) return m.osc_link_dialog_try();
 		if (last.value === null) return isFound ? m.osc_link_dialog_found() : m.osc_link_dialog_try();
 		const value = numberAsSent(last.value);
-		if (now.does === 'brightness' && now.darkAt !== now.fullAt)
+		if (now.does === 'brightness' && now.atBottom !== now.atTop)
 			return m.osc_link_dialog_sends({
 				value,
 				percent: Math.round(shareOf(last.value, now) * 100)
@@ -122,7 +122,9 @@
 		// A 0 is a button that somebody let go of by now.
 		return last.value === 0 ? m.osc_link_dialog_found() : m.osc_link_dialog_found_value({ value });
 	});
-	const takenName = $derived(now.message === '' ? undefined : takenBy(now.message.trim()));
+	const takenName = $derived(
+		now.message === '' ? undefined : takenBy({ ...now, message: now.message.trim() })
+	);
 	const venue = $derived(now.venue && ledfx.venue(now.venue));
 
 	/** It was for something that has been removed since. */
@@ -142,7 +144,7 @@
 		if (now.does === 'scene') return now.scene !== undefined;
 		if (now.does === 'playlist') return now.playlist !== undefined;
 		if (now.does === 'pad') return venue !== undefined && now.pad !== undefined;
-		return now.does !== 'brightness' || now.darkAt !== now.fullAt;
+		return now.does !== 'brightness' || now.atBottom !== now.atTop;
 	});
 </script>
 
@@ -263,16 +265,16 @@
 		</div>
 		<div class="grid gap-2">
 			<div class="grid grid-cols-2 gap-3">
-				{@render number(m.osc_link_dialog_dark_at(), now.darkAt, (darkAt) =>
-					set({ darkAt, fullAt: now.fullAt })
+				{@render number(m.osc_link_dialog_dark_at(), now.atBottom, (atBottom) =>
+					set({ atBottom, atTop: now.atTop })
 				)}
-				{@render number(m.osc_link_dialog_full_at(), now.fullAt, (fullAt) =>
-					set({ fullAt, darkAt: now.darkAt })
+				{@render number(m.osc_link_dialog_full_at(), now.atTop, (atTop) =>
+					set({ atTop, atBottom: now.atBottom })
 				)}
 			</div>
-			{#if now.darkAt === now.fullAt}
+			{#if now.atBottom === now.atTop}
 				<ErrorText message={m.osc_link_dialog_range_same()} />
-			{:else if learnsRange && changes.darkAt === undefined}
+			{:else if learnsRange && changes.atBottom === undefined}
 				<p class="text-sm text-muted-foreground">{m.osc_link_dialog_range_about()}</p>
 			{/if}
 		</div>

@@ -2842,6 +2842,266 @@
         "title": "ConnectedClient",
         "type": "object"
       },
+      "ControlMapping": {
+        "description": "What one button or fader does, as LedFx stores it.",
+        "properties": {
+          "action": {
+            "discriminator": {
+              "mapping": {
+                "brightness": "#/components/schemas/Brightness",
+                "effect_slider": "#/components/schemas/EffectSlider",
+                "lights_off": "#/components/schemas/LightsOff",
+                "next_scene": "#/components/schemas/NextScene",
+                "press_pad": "#/components/schemas/PressPad",
+                "start_playlist": "#/components/schemas/StartPlaylist",
+                "start_scene": "#/components/schemas/StartScene",
+                "stop_playlist": "#/components/schemas/StopPlaylist"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StartScene"
+              },
+              {
+                "$ref": "#/components/schemas/StartPlaylist"
+              },
+              {
+                "$ref": "#/components/schemas/NextScene"
+              },
+              {
+                "$ref": "#/components/schemas/StopPlaylist"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LightsOff"
+                  }
+                ],
+                "required": [
+                  "type",
+                  "when_pressed"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PressPad"
+                  }
+                ],
+                "required": [
+                  "type",
+                  "pad_set_id",
+                  "pad_index",
+                  "when_pressed"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Brightness"
+                  }
+                ],
+                "required": [
+                  "type",
+                  "virtual_id"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectSlider"
+                  }
+                ],
+                "required": [
+                  "type",
+                  "virtual_id",
+                  "setting",
+                  "effect_type",
+                  "from_share",
+                  "to_share"
+                ],
+                "type": "object"
+              }
+            ],
+            "title": "Action"
+          },
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "control": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OscControl"
+              }
+            ],
+            "required": [
+              "type",
+              "message",
+              "sends_at_bottom",
+              "sends_at_top"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "pattern": "^ctl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+            "title": "ID",
+            "type": "string"
+          }
+        },
+        "required": [
+          "control",
+          "action",
+          "id"
+        ],
+        "title": "ControlMapping",
+        "type": "object"
+      },
+      "ControlMappingBody": {
+        "additionalProperties": false,
+        "description": "POST and PATCH /control-mappings.",
+        "properties": {
+          "action": {
+            "description": "What LedFx does. brightness and effect_slider are for a fader, and the others are for a button",
+            "discriminator": {
+              "mapping": {
+                "brightness": "#/components/schemas/Brightness",
+                "effect_slider": "#/components/schemas/EffectSlider",
+                "lights_off": "#/components/schemas/LightsOff",
+                "next_scene": "#/components/schemas/NextScene",
+                "press_pad": "#/components/schemas/PressPad",
+                "start_playlist": "#/components/schemas/StartPlaylist",
+                "start_scene": "#/components/schemas/StartScene",
+                "stop_playlist": "#/components/schemas/StopPlaylist"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StartScene",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/StartPlaylist",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/NextScene",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/StopPlaylist",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/LightsOff",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/PressPad",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/Brightness",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectSlider",
+                "unevaluatedProperties": false
+              }
+            ],
+            "title": "Action"
+          },
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "control": {
+            "$ref": "#/components/schemas/OscControl",
+            "description": "The button or the fader. What a fader sends at its bottom and top is the same for all its mappings: leave it out to keep it, and a change is one for all of them",
+            "unevaluatedProperties": false
+          }
+        },
+        "required": [
+          "control",
+          "action"
+        ],
+        "title": "ControlMappingBody",
+        "type": "object"
+      },
+      "ControlMappingBodyPartial": {
+        "additionalProperties": false,
+        "description": "POST and PATCH /control-mappings.",
+        "properties": {
+          "action": {
+            "description": "What LedFx does. brightness and effect_slider are for a fader, and the others are for a button",
+            "discriminator": {
+              "mapping": {
+                "brightness": "#/components/schemas/Brightness",
+                "effect_slider": "#/components/schemas/EffectSlider",
+                "lights_off": "#/components/schemas/LightsOff",
+                "next_scene": "#/components/schemas/NextScene",
+                "press_pad": "#/components/schemas/PressPad",
+                "start_playlist": "#/components/schemas/StartPlaylist",
+                "start_scene": "#/components/schemas/StartScene",
+                "stop_playlist": "#/components/schemas/StopPlaylist"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StartScene",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/StartPlaylist",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/NextScene",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/StopPlaylist",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/LightsOff",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/PressPad",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/Brightness",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectSlider",
+                "unevaluatedProperties": false
+              }
+            ],
+            "title": "Action"
+          },
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "control": {
+            "$ref": "#/components/schemas/OscControl",
+            "description": "The button or the fader. What a fader sends at its bottom and top is the same for all its mappings: leave it out to keep it, and a change is one for all of them",
+            "unevaluatedProperties": false
+          }
+        },
+        "title": "ControlMappingBody",
+        "type": "object"
+      },
       "CopyEffect": {
         "additionalProperties": false,
         "description": "POST /virtuals/{virtual_id}/copy-effect: start this virtual's effect,\nwith its settings, on virtual_ids.",
@@ -26385,6 +26645,70 @@
         "title": "EffectSettings",
         "type": "object"
       },
+      "EffectSlider": {
+        "description": "A number of the effect that a light runs, whichever that is, or of the effects of\nall lights. Those without such a slider stay as they are.",
+        "properties": {
+          "effect_type": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Move it only while the light runs this effect. Null for every effect that has such a slider",
+            "title": "Effect type"
+          },
+          "from_share": {
+            "description": "Where on the slider the fader is at its bottom: 0 is the slider's lowest value, and 1 its highest. It can be more than to_share",
+            "maximum": 1,
+            "minimum": 0,
+            "title": "From share",
+            "type": "number"
+          },
+          "setting": {
+            "description": "Its name in the config of the effects: speed",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Setting",
+            "type": "string"
+          },
+          "to_share": {
+            "description": "Where on the slider the fader is at its top",
+            "maximum": 1,
+            "minimum": 0,
+            "title": "To share",
+            "type": "number"
+          },
+          "type": {
+            "const": "effect_slider",
+            "title": "Type",
+            "type": "string"
+          },
+          "virtual_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Light"
+          }
+        },
+        "required": [
+          "type",
+          "setting"
+        ],
+        "title": "EffectSlider",
+        "type": "object"
+      },
       "EffectStarted": {
         "description": "The effect that a virtual runs now, and the lights that LedFx switched off\nfor it.",
         "properties": {
@@ -33792,6 +34116,37 @@
         "title": "MappingChannelsUpdate",
         "type": "object"
       },
+      "MappingDid": {
+        "description": "What one mapping of a button or a fader did last.",
+        "properties": {
+          "control_mapping_id": {
+            "title": "Control mapping",
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome",
+            "description": "switched_off, when it is; nothing, when it did nothing yet, as with a button that was only let go; not_now, when it isn't for the effects that run now, or another mapping of the same fader goes first; done; or failed"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WhyNot"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it failed, or did nothing with the effects that run now"
+          }
+        },
+        "required": [
+          "control_mapping_id",
+          "outcome",
+          "why"
+        ],
+        "title": "MappingDid",
+        "type": "object"
+      },
       "MappingUpdate": {
         "additionalProperties": false,
         "description": "PATCH /integrations/{integration_id}/mappings/{mapping_id}: any of these\nthat the mapping's type has. The type stays: PUT a mapping of another type in\nits place.",
@@ -35345,6 +35700,43 @@
         "title": "ObjectSchema",
         "type": "object"
       },
+      "OscControl": {
+        "description": "A button or a fader that sends an OSC message.",
+        "properties": {
+          "message": {
+            "description": "The address, and behind it the texts that come with it, each after a space: /1/push1, or /13.13.1.6.1 Flash",
+            "maxLength": 200,
+            "pattern": "^/",
+            "title": "Message",
+            "type": "string"
+          },
+          "sends_at_bottom": {
+            "description": "What a fader sends at its bottom. It can be more than at its top. Buttons don't use it",
+            "maximum": 1000000000.0,
+            "minimum": -1000000000.0,
+            "title": "Sends at bottom",
+            "type": "number"
+          },
+          "sends_at_top": {
+            "description": "What a fader sends at its top",
+            "maximum": 1000000000.0,
+            "minimum": -1000000000.0,
+            "title": "Sends at top",
+            "type": "number"
+          },
+          "type": {
+            "const": "osc",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "message"
+        ],
+        "title": "OscControl",
+        "type": "object"
+      },
       "OscHeardMessage": {
         "description": "A message, and what it did.",
         "properties": {
@@ -35354,14 +35746,22 @@
             "title": "Last heard at",
             "type": "string"
           },
+          "mappings": {
+            "description": "What each mapping with this message did last",
+            "items": {
+              "$ref": "#/components/schemas/MappingDid"
+            },
+            "title": "Mappings",
+            "type": "array"
+          },
           "message": {
-            "description": "As a mapping names it",
+            "description": "As the control of a mapping names it",
             "title": "Message",
             "type": "string"
           },
           "outcome": {
             "$ref": "#/components/schemas/Outcome",
-            "description": "What came of it: not_set_up, when no mapping has it; switched_off, when its mapping is; nothing, when it did nothing yet, as a button that was only let go; done; or failed"
+            "description": "What came of it: not_set_up, when no mapping has it, or as in mappings. Of several, it is the first of done, failed, not_now, nothing and switched_off"
           },
           "times": {
             "description": "How often it came since LedFx listens",
@@ -35383,7 +35783,7 @@
           "why": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OscReason"
+                "$ref": "#/components/schemas/WhyNot"
               },
               {
                 "type": "null"
@@ -35398,283 +35798,10 @@
           "times",
           "last_heard_at",
           "outcome",
-          "why"
+          "why",
+          "mappings"
         ],
         "title": "OscHeardMessage",
-        "type": "object"
-      },
-      "OscMapping": {
-        "description": "What one message does, as LedFx stores it.",
-        "properties": {
-          "action": {
-            "discriminator": {
-              "mapping": {
-                "brightness": "#/components/schemas/Brightness",
-                "lights_off": "#/components/schemas/LightsOff",
-                "next_scene": "#/components/schemas/NextScene",
-                "press_pad": "#/components/schemas/PressPad",
-                "start_playlist": "#/components/schemas/StartPlaylist",
-                "start_scene": "#/components/schemas/StartScene",
-                "stop_playlist": "#/components/schemas/StopPlaylist"
-              },
-              "propertyName": "type"
-            },
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/StartScene"
-              },
-              {
-                "$ref": "#/components/schemas/StartPlaylist"
-              },
-              {
-                "$ref": "#/components/schemas/NextScene"
-              },
-              {
-                "$ref": "#/components/schemas/StopPlaylist"
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/LightsOff"
-                  }
-                ],
-                "required": [
-                  "type",
-                  "when_pressed"
-                ],
-                "type": "object"
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/PressPad"
-                  }
-                ],
-                "required": [
-                  "type",
-                  "pad_set_id",
-                  "pad_index",
-                  "when_pressed"
-                ],
-                "type": "object"
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/Brightness"
-                  }
-                ],
-                "required": [
-                  "type",
-                  "virtual_id"
-                ],
-                "type": "object"
-              }
-            ],
-            "title": "Action"
-          },
-          "active": {
-            "default": true,
-            "title": "Active",
-            "type": "boolean"
-          },
-          "dark_at": {
-            "default": 0.0,
-            "description": "What a fader sends at 0%. It can be more than at 100%. Only the brightness reads it",
-            "maximum": 1000000000.0,
-            "minimum": -1000000000.0,
-            "title": "Dark at",
-            "type": "number"
-          },
-          "full_at": {
-            "default": 1.0,
-            "description": "What a fader sends at 100%",
-            "maximum": 1000000000.0,
-            "minimum": -1000000000.0,
-            "title": "Full at",
-            "type": "number"
-          },
-          "id": {
-            "pattern": "^osc_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-            "title": "ID",
-            "type": "string"
-          },
-          "message": {
-            "description": "The address, and behind it the texts that come with it, each after a space: /1/push1, or /13.13.1.6.1 Flash",
-            "maxLength": 200,
-            "pattern": "^/",
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "message",
-          "action",
-          "id"
-        ],
-        "title": "OscMapping",
-        "type": "object"
-      },
-      "OscMappingBody": {
-        "additionalProperties": false,
-        "description": "POST and PATCH /integrations/{integration_id}/osc-mappings.",
-        "properties": {
-          "action": {
-            "description": "What LedFx does. brightness is for a fader, and the others are for a button",
-            "discriminator": {
-              "mapping": {
-                "brightness": "#/components/schemas/Brightness",
-                "lights_off": "#/components/schemas/LightsOff",
-                "next_scene": "#/components/schemas/NextScene",
-                "press_pad": "#/components/schemas/PressPad",
-                "start_playlist": "#/components/schemas/StartPlaylist",
-                "start_scene": "#/components/schemas/StartScene",
-                "stop_playlist": "#/components/schemas/StopPlaylist"
-              },
-              "propertyName": "type"
-            },
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/StartScene",
-                "unevaluatedProperties": false
-              },
-              {
-                "$ref": "#/components/schemas/StartPlaylist",
-                "unevaluatedProperties": false
-              },
-              {
-                "$ref": "#/components/schemas/NextScene",
-                "unevaluatedProperties": false
-              },
-              {
-                "$ref": "#/components/schemas/StopPlaylist",
-                "unevaluatedProperties": false
-              },
-              {
-                "$ref": "#/components/schemas/LightsOff",
-                "unevaluatedProperties": false
-              },
-              {
-                "$ref": "#/components/schemas/PressPad",
-                "unevaluatedProperties": false
-              },
-              {
-                "$ref": "#/components/schemas/Brightness",
-                "unevaluatedProperties": false
-              }
-            ],
-            "title": "Action"
-          },
-          "active": {
-            "title": "Active",
-            "type": "boolean"
-          },
-          "dark_at": {
-            "description": "What a fader sends at 0%. It can be more than at 100%. Only the brightness reads it",
-            "maximum": 1000000000.0,
-            "minimum": -1000000000.0,
-            "title": "Dark at",
-            "type": "number"
-          },
-          "full_at": {
-            "description": "What a fader sends at 100%",
-            "maximum": 1000000000.0,
-            "minimum": -1000000000.0,
-            "title": "Full at",
-            "type": "number"
-          },
-          "message": {
-            "description": "The address, and behind it the texts that come with it, each after a space: /1/push1, or /13.13.1.6.1 Flash",
-            "maxLength": 200,
-            "pattern": "^/",
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "message",
-          "action"
-        ],
-        "title": "OscMappingBody",
-        "type": "object"
-      },
-      "OscMappingBodyPartial": {
-        "additionalProperties": false,
-        "description": "POST and PATCH /integrations/{integration_id}/osc-mappings.",
-        "properties": {
-          "action": {
-            "description": "What LedFx does. brightness is for a fader, and the others are for a button",
-            "discriminator": {
-              "mapping": {
-                "brightness": "#/components/schemas/Brightness",
-                "lights_off": "#/components/schemas/LightsOff",
-                "next_scene": "#/components/schemas/NextScene",
-                "press_pad": "#/components/schemas/PressPad",
-                "start_playlist": "#/components/schemas/StartPlaylist",
-                "start_scene": "#/components/schemas/StartScene",
-                "stop_playlist": "#/components/schemas/StopPlaylist"
-              },
-              "propertyName": "type"
-            },
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/StartScene",
-                "unevaluatedProperties": false
-              },
-              {
-                "$ref": "#/components/schemas/StartPlaylist",
-                "unevaluatedProperties": false
-              },
-              {
-                "$ref": "#/components/schemas/NextScene",
-                "unevaluatedProperties": false
-              },
-              {
-                "$ref": "#/components/schemas/StopPlaylist",
-                "unevaluatedProperties": false
-              },
-              {
-                "$ref": "#/components/schemas/LightsOff",
-                "unevaluatedProperties": false
-              },
-              {
-                "$ref": "#/components/schemas/PressPad",
-                "unevaluatedProperties": false
-              },
-              {
-                "$ref": "#/components/schemas/Brightness",
-                "unevaluatedProperties": false
-              }
-            ],
-            "title": "Action"
-          },
-          "active": {
-            "title": "Active",
-            "type": "boolean"
-          },
-          "dark_at": {
-            "description": "What a fader sends at 0%. It can be more than at 100%. Only the brightness reads it",
-            "maximum": 1000000000.0,
-            "minimum": -1000000000.0,
-            "title": "Dark at",
-            "type": "number"
-          },
-          "full_at": {
-            "description": "What a fader sends at 100%",
-            "maximum": 1000000000.0,
-            "minimum": -1000000000.0,
-            "title": "Full at",
-            "type": "number"
-          },
-          "message": {
-            "description": "The address, and behind it the texts that come with it, each after a space: /1/push1, or /13.13.1.6.1 Flash",
-            "maxLength": 200,
-            "pattern": "^/",
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "title": "OscMappingBody",
         "type": "object"
       },
       "OscPort": {
@@ -35687,7 +35814,7 @@
           "why_not": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OscReason"
+                "$ref": "#/components/schemas/WhyNot"
               },
               {
                 "type": "null"
@@ -35703,39 +35830,13 @@
         "title": "OscPort",
         "type": "object"
       },
-      "OscReason": {
-        "description": "Why something does not work.",
-        "properties": {
-          "message": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/MessageKey"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English"
-          },
-          "reason": {
-            "description": "A sentence for people, in English",
-            "title": "Reason",
-            "type": "string"
-          }
-        },
-        "required": [
-          "reason",
-          "message"
-        ],
-        "title": "OscReason",
-        "type": "object"
-      },
       "Outcome": {
-        "description": "What a message did last.",
+        "description": "What came of a button or a fader, the last time that somebody used it.",
         "enum": [
           "not_set_up",
           "switched_off",
           "nothing",
+          "not_now",
           "done",
           "failed"
         ],
@@ -40262,6 +40363,14 @@
             "title": "Changed lights",
             "type": "array"
           },
+          "control_mapping_ids": {
+            "description": "What buttons and faders do with a deleted virtual. These mappings stay, and do nothing until they get another one",
+            "items": {
+              "type": "string"
+            },
+            "title": "Control mappings",
+            "type": "array"
+          },
           "device_ids": {
             "description": "The devices that are deleted. A device takes each other device with it whose own virtual would be left without pixels, and a device's own virtual takes the device",
             "items": {
@@ -40341,7 +40450,8 @@
           "pad_set_ids",
           "now_playing",
           "dmx_mappings",
-          "integration_ids"
+          "integration_ids",
+          "control_mapping_ids"
         ],
         "title": "Removal",
         "type": "object"
@@ -41250,6 +41360,14 @@
       "SceneRemoval": {
         "description": "What goes and what changes when a scene is deleted.",
         "properties": {
+          "control_mapping_ids": {
+            "description": "The mappings of the buttons that start it. They stay, and do nothing until they get another scene",
+            "items": {
+              "type": "string"
+            },
+            "title": "Control mappings",
+            "type": "array"
+          },
           "integrations": {
             "description": "The listeners that are deleted",
             "items": {
@@ -41303,6 +41421,7 @@
           "shortened_playlist_ids",
           "song_moment_ids",
           "integrations",
+          "control_mapping_ids",
           "startup_scene",
           "startup_playlist",
           "silence_scene"
@@ -46011,6 +46130,33 @@
         "title": "WaitingFor",
         "type": "object"
       },
+      "WhyNot": {
+        "description": "Why something does not work.",
+        "properties": {
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English"
+          },
+          "reason": {
+            "description": "A sentence for people, in English",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "message"
+        ],
+        "title": "WhyNot",
+        "type": "object"
+      },
       "Widget": {
         "description": "A widget on QLC+'s virtual console that LedFx can send a value to.",
         "properties": {
@@ -47937,6 +48083,457 @@
         "summary": "Bring every setting back to its default, and restart LedFx.",
         "tags": [
           "config"
+        ]
+      }
+    },
+    "/api/v2/control-mappings": {
+      "get": {
+        "description": "The scene, playlist, pad, light or effect of one can be gone: it stays, and does\nnothing until it gets another one.",
+        "operationId": "list_control_mappings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ControlMapping"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List what buttons and faders do.",
+        "tags": [
+          "control-mappings"
+        ]
+      },
+      "post": {
+        "description": "GET /integrations/{integration_id}/osc lists the OSC messages that come. A button\ndoes one thing. A fader can have several mappings, each for another virtual, setting\nor effect. What can't be beside the one that is there is a 409.",
+        "operationId": "create_control_mapping",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ControlMappingBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlMapping"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Have a button or a fader do something.",
+        "tags": [
+          "control-mappings"
+        ]
+      }
+    },
+    "/api/v2/control-mappings/{control_mapping_id}": {
+      "delete": {
+        "operationId": "delete_control_mapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "control_mapping_id",
+            "required": true,
+            "schema": {
+              "pattern": "^ctl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete a mapping: its button or fader no longer does this.",
+        "tags": [
+          "control-mappings"
+        ]
+      },
+      "get": {
+        "operationId": "get_control_mapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "control_mapping_id",
+            "required": true,
+            "schema": {
+              "pattern": "^ctl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlMapping"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read what one button or fader does.",
+        "tags": [
+          "control-mappings"
+        ]
+      },
+      "patch": {
+        "description": "A control and an action take the place of the whole old one.",
+        "operationId": "update_control_mapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "control_mapping_id",
+            "required": true,
+            "schema": {
+              "pattern": "^ctl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ControlMappingBodyPartial"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlMapping"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Change what a button or a fader does, or which one does it, or switch it off.",
+        "tags": [
+          "control-mappings"
         ]
       }
     },
@@ -56949,526 +57546,6 @@
           }
         },
         "summary": "Read which OSC messages come, and what they did.",
-        "tags": [
-          "integrations"
-        ]
-      }
-    },
-    "/api/v2/integrations/{integration_id}/osc-mappings": {
-      "get": {
-        "description": "The scene, playlist, pad or light of one can be gone: then the message does\nnothing. An integration of another type has none: a 404.",
-        "operationId": "list_osc_mappings",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "integration_id",
-            "required": true,
-            "schema": {
-              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/OscMapping"
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "List what each message does.",
-        "tags": [
-          "integrations"
-        ]
-      },
-      "post": {
-        "description": "GET /integrations/{integration_id}/osc lists the messages that come. One message\ndoes one thing: a second mapping of it is a 409.",
-        "operationId": "create_osc_mapping",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "integration_id",
-            "required": true,
-            "schema": {
-              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OscMappingBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OscMapping"
-                }
-              }
-            },
-            "description": "Created"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Have an OSC message do something.",
-        "tags": [
-          "integrations"
-        ]
-      }
-    },
-    "/api/v2/integrations/{integration_id}/osc-mappings/{osc_mapping_id}": {
-      "delete": {
-        "operationId": "delete_osc_mapping",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "integration_id",
-            "required": true,
-            "schema": {
-              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "osc_mapping_id",
-            "required": true,
-            "schema": {
-              "pattern": "^osc_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Delete a mapping: its message does nothing any more.",
-        "tags": [
-          "integrations"
-        ]
-      },
-      "get": {
-        "operationId": "get_osc_mapping",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "integration_id",
-            "required": true,
-            "schema": {
-              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "osc_mapping_id",
-            "required": true,
-            "schema": {
-              "pattern": "^osc_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OscMapping"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Read what one message does.",
-        "tags": [
-          "integrations"
-        ]
-      },
-      "patch": {
-        "description": "An action takes the place of the whole old one.",
-        "operationId": "update_osc_mapping",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "integration_id",
-            "required": true,
-            "schema": {
-              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "osc_mapping_id",
-            "required": true,
-            "schema": {
-              "pattern": "^osc_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OscMappingBodyPartial"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OscMapping"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Change what a message does, or which message does it, or switch it off.",
         "tags": [
           "integrations"
         ]
@@ -69556,6 +69633,9 @@
     },
     {
       "name": "config"
+    },
+    {
+      "name": "control-mappings"
     },
     {
       "name": "devices"

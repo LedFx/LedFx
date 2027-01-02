@@ -558,9 +558,9 @@ Integrations:
 | `GET`, `POST /integrations/{integration_id}/mappings` | DMX input: list the mappings, or let DMX channels control lights (`{"type": "fixture", "channels": {"dimmer": 1, "r": 2, "g": 3, "b": 4}, "virtual_id": "vrt_1z6v9g5efs"}`) |
 | `GET`, `PATCH`, `PUT`, `DELETE …/mappings/{mapping_id}` | DMX input: read a mapping, change only what you send of it (`{"active": false}`), put another in its place under its id, or delete it |
 | `GET …/dmx` | DMX input: the DMX it heard last, in each universe, to find a light's channels |
-| `GET`, `POST /integrations/{integration_id}/osc-mappings` | OSC control: list what each message does, or have one do something (`{"message": "/1/fader1", "action": {"type": "brightness"}}`) |
-| `GET`, `PATCH`, `DELETE …/osc-mappings/{osc_mapping_id}` | OSC control: read one of them, change only what you send of it (`{"active": false}`), or delete it |
 | `GET …/osc` | OSC control: the messages that came last and what they did, and whether LedFx listens over UDP and TCP |
+| `GET`, `POST /control-mappings` | List what the buttons and faders of phones, lighting desks and show programs do, or have one do something (`{"control": {"type": "osc", "message": "/1/fader1"}, "action": {"type": "brightness"}}`) |
+| `GET`, `PATCH`, `DELETE /control-mappings/{control_mapping_id}` | Read one of them, change only what you send of it (`{"active": false}`), or delete it |
 
 A stored effect whose type is no longer installed shows as
 `{"type": "…", "config": {…}, "available": false}`; it cannot run until the
@@ -826,18 +826,38 @@ Behaviour worth knowing:
 - A change of the mappings tells of the integration, and of each set of pads and
   virtual whose `dmx_mapped` changes. No notice tells of `GET …/dmx`, which changes many
   times a second: `subscribe_dmx` over the websocket follows it.
-- An OSC message does one thing, its `action`. For a button that is `start_scene`,
-  `start_playlist`, `next_scene`, `stop_playlist`, `lights_off` or `press_pad`, and for a
-  fader `brightness`, of one light (`virtual_id`) or of all (`null`). `lights_off` and
-  `press_pad` have `when_pressed`: `switch` changes it with each press, and `follow` has
-  it on for as long as the button is held.
-- `message` is the OSC address, and behind it the texts that come with it, each after a
-  space: grandMA3 sends `/13.13.1.6.1 Flash` and `/13.13.1.6.1 FaderMaster`. Its value is
-  the last number. 0 lets a button go, and everything else presses it, no number too. A
-  fader is at 0% at `dark_at` and at 100% at `full_at`, which can be less than `dark_at`.
-- The scene, playlist, pad or light of a new `action` must be there. If it is deleted
-  later, the mapping stays and does nothing: `GET …/osc` then has the outcome `failed`, and
-  why, once the message comes.
+- A control mapping says what a button or a fader (`control`) does (`action`). It names no
+  integration: it is for each OSC control that hears the message, and stays when you
+  delete that.
+- For a button, the action is `start_scene`, `start_playlist`, `next_scene`,
+  `stop_playlist`, `lights_off` or `press_pad`. A button has one mapping. `lights_off`
+  and `press_pad` have `when_pressed`: `switch` changes it with each press, and `follow`
+  has it on for as long as the button is held.
+- For a fader, the action is `brightness` or `effect_slider`, of one light (`virtual_id`) or
+  of all (`null`). A fader can have several mappings, each for another light, setting or
+  effect. One for the same as another, or a button's beside a fader's, is a 409 that names
+  the other one in `in_use_by`.
+- `effect_slider` moves a number of the effect that a light runs. `setting` is its name in
+  the effect's config, such as `speed`. The bottom of the fader is the lowest value that
+  the effect takes, and the top the highest, or a part of that: `from_share` 0.2 and
+  `to_share` 0.5 go from 20% to 50% of the way. With an `effect_type`, it moves only while
+  the light runs that effect. Without one, it moves that setting of every effect that has it.
+- When several mappings of one fader fit a light, those with an `effect_type` go before those
+  without, and one for the light goes before one for all lights. But what is for the
+  light always goes before what is for all. Both of two that differ only in their `setting`
+  move. One with an `effect_type` takes the place of one without that is the same otherwise.
+- The `message` of a `control` of type `osc` is the OSC address, and behind it the texts that
+  come with it, each after a space: grandMA3 sends `/13.13.1.6.1 Flash` and
+  `/13.13.1.6.1 FaderMaster`. Its value is the last number. 0 lets a button go, and
+  everything else presses it, no number too. A fader is at its bottom at `sends_at_bottom`
+  and at its top at `sends_at_top`, which can be less. All mappings of a fader share
+  them: leave them out to keep them, and a change counts for all.
+- The scene, playlist, pad, light or effect of a new `action` must be there. If it is deleted
+  later, the mapping stays and does nothing until you give it another. `GET …/osc` says
+  of each message what came of it (`outcome`), and in `mappings` what each of its mappings
+  did. `not_now` is one for another effect than the one that runs, one for a setting
+  that this effect doesn't have, or one that another mapping of the same fader goes before.
+  `failed` has a `why`, and `not_now` has one when no effect has the setting.
 - An integration that is switched on and can't connect has a `trouble`: a `reason`
   in one sentence for people, `since`, the time it stopped working, and a `code`
   for your program, such as `wrong_login` or `no_answer`. The spec lists the

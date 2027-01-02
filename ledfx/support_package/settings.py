@@ -13,6 +13,7 @@ from ledfx.color import (
 )
 from ledfx.configuration.fields import secret_fields
 from ledfx.configuration.models import HubLogin, LedFxConfig
+from ledfx.controls.mappings import ControlMapping
 from ledfx.devices import Device
 from ledfx.effects import Effect
 from ledfx.integrations import Integration
@@ -48,6 +49,7 @@ class KnownSettings:
         self._names_of_types: set[str] = set()
         types: set[str] = set()
         self._add(LedFxConfig.model_json_schema(), "")
+        self._add(ControlMapping.model_json_schema(), "")
         for registry in (Device, Effect, Integration):
             for type_id, plugin in registry.registry().items():
                 if is_shipped(plugin.__module__):

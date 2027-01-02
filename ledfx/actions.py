@@ -1,23 +1,39 @@
 """What a button or a fader outside LedFx can do with the lights, such as one of a
 lighting desk, and nothing else: no deleting, no restart, no other setting.
 
-An integration keeps an Action for each button or fader that somebody set up, and
-asks here when it is used. The managers do the work, and say why they can't."""
+ledfx.controls keeps an Action for each button or fader that somebody set up, and asks
+here when it is used. The managers do the work, and say why they can't."""
 
+import logging
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Annotated, Literal, Self, assert_never
+from enum import StrEnum
+from typing import (
+    TYPE_CHECKING,
+    Annotated,
+    Literal,
+    NamedTuple,
+    Self,
+    assert_never,
+)
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
+from ledfx.configuration.field_kinds import value_at
 from ledfx.configuration.fields import PlaylistId, SceneId, VirtualId
 from ledfx.configuration.models import VENUE_GRID_MAX, replace_model
-from ledfx.errors import ensure_writable
+from ledfx.configuration.plugin import PluginConfig
+from ledfx.effects import Effect
+from ledfx.errors import LedFxError, NotFound, ensure_writable
+from ledfx.messages import Message, Told
 from ledfx.playlists import nothing_plays
-from ledfx.virtuals import VirtualChanges
+from ledfx.virtuals import Virtual, VirtualChanges, runs_nothing
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
     from ledfx.venues import VenueManager
+
+_LOGGER = logging.getLogger(__name__)
 
 _ID = Field(min_length=1, max_length=128)
 # switch: each press switches it on or off. follow: it is on while the button is.
@@ -69,10 +85,42 @@ class Brightness(_Action):
     virtual_id: Annotated[VirtualId, _ID] | None = None
 
 
+class EffectSlider(_Action):
+    """A number of the effect that a light runs, whichever that is, or of the effects of
+    all lights. Those without such a slider stay as they are."""
+
+    type: Literal["effect_slider"]
+    virtual_id: Annotated[VirtualId, _ID] | None = None
+    setting: str = Field(
+        min_length=1,
+        max_length=128,
+        description="Its name in the config of the effects: speed",
+    )
+    effect_type: str | None = Field(
+        None,
+        min_length=1,
+        max_length=128,
+        description="Move it only while the light runs this effect. Null for every "
+        "effect that has such a slider",
+    )
+    # Shares: one effect has a speed from 0.1 to 10, and another from 0 to 255.
+    from_share: float = Field(
+        0.0,
+        ge=0,
+        le=1,
+        description="Where on the slider the fader is at its bottom: 0 is the "
+        "slider's lowest value, and 1 its highest. It can be more than to_share",
+    )
+    to_share: float = Field(
+        1.0, ge=0, le=1, description="Where on the slider the fader is at its top"
+    )
+
+
 ButtonAction = (
     StartScene | StartPlaylist | NextScene | StopPlaylist | LightsOff | PressPad
 )
-Action = ButtonAction | Brightness
+FaderAction = Brightness | EffectSlider
+Action = ButtonAction | FaderAction
 ACTION: TypeAdapter[Action] = TypeAdapter(
     Annotated[Action, Field(discriminator="type")]
 )
@@ -158,16 +206,203 @@ class Button:
                 self._pad = None
 
 
-def set_brightness(ledfx: "LedFxCore", action: Brightness, share: float) -> None:
-    """share is from 0 to 1. Raises SafeMode, and NotFound for a light that is gone.
-    Saves nothing when it is that already: some programs send a fader all the time."""
-    ensure_writable(ledfx)
-    if action.virtual_id is None:
-        if ledfx.config.global_brightness != share:
-            ledfx.settings.update({"global_brightness": share})
-        return
-    virtual = ledfx.virtuals.get_or_raise(action.virtual_id)
-    if virtual.config.max_brightness == share:
-        return
-    config = replace_model(virtual.config, max_brightness=share)
-    ledfx.virtuals.patch(action.virtual_id, VirtualChanges(config=config))
+class Outcome(StrEnum):
+    """What came of a button or a fader, the last time that somebody used it."""
+
+    NOT_SET_UP = "not_set_up"  # nobody has
+    SWITCHED_OFF = "switched_off"  # what was set up is
+    NOTHING = "nothing"  # nothing yet, as it was only let go, say
+    NOT_NOW = "not_now"  # not with the effects that run now, or another one goes first
+    DONE = "done"
+    FAILED = "failed"
+
+
+class Result(NamedTuple):
+    outcome: Outcome
+    why: Told | None = None  # it failed, or did nothing
+
+
+DONE, NOT_NOW = Result(Outcome.DONE), Result(Outcome.NOT_NOW)
+
+
+def failed(error: Exception, *, doing: str) -> Result:
+    """What came of an action that raised error. Call it while that is handled. doing:
+    the type of the action, for the log."""
+    if isinstance(error, LedFxError):
+        return Result(Outcome.FAILED, error.told)
+    _LOGGER.exception("A button or a fader failed: %s", doing)
+    told = Message("control_action_failed", "An error in LedFx. Its log says more.")
+    return Result(Outcome.FAILED, told)
+
+
+class FaderMove(NamedTuple):
+    """Where a fader is now, and what follows it."""
+
+    share: float  # from 0 to 1
+    actions: Sequence[FaderAction]
+
+
+def move_faders(
+    ledfx: "LedFxCore", moves: Sequence[FaderMove]
+) -> list[dict[FaderAction, Result]]:
+    """What came of each action of each fader. A light changes once for all of them, as
+    each change takes time. Of two faders that move the same, the last one counts. Saves
+    nothing when all is so already: some programs send a fader all the time."""
+    try:
+        ensure_writable(ledfx)
+        results = _move_sliders(ledfx, moves)
+    except Exception as error:  # noqa: BLE001 - failed logs it
+        return [
+            {one: failed(error, doing=one.type) for one in move.actions}
+            for move in moves
+        ]
+    for move, came in zip(moves, results, strict=True):
+        for action in move.actions:
+            if isinstance(action, Brightness):
+                came[action] = _set_brightness(ledfx, action, move.share)
+    return results
+
+
+def _set_brightness(ledfx: "LedFxCore", action: Brightness, share: float) -> Result:
+    try:
+        if action.virtual_id is None:
+            if ledfx.config.global_brightness != share:
+                ledfx.settings.update({"global_brightness": share})
+            return DONE
+        virtual = ledfx.virtuals.get_or_raise(action.virtual_id)
+        if virtual.config.max_brightness != share:
+            config = replace_model(virtual.config, max_brightness=share)
+            ledfx.virtuals.patch(virtual.id, VirtualChanges(config=config))
+    except Exception as error:  # noqa: BLE001 - failed logs it
+        return failed(error, doing=action.type)
+    return DONE
+
+
+def _move_sliders(
+    ledfx: "LedFxCore", moves: Sequence[FaderMove]
+) -> list[dict[FaderAction, Result]]:
+    results: list[dict[FaderAction, Result]] = [{} for _ in moves]
+    sliders = [
+        [one for one in move.actions if isinstance(one, EffectSlider)] for move in moves
+    ]
+    if not any(sliders):
+        return results
+    for virtual in list(ledfx.virtuals.values()):
+        effect = virtual.running_effect
+        if effect is None:
+            continue
+        settings: dict[str, float] = {}
+        # Where the result goes of what moves it.
+        movers: list[tuple[dict[FaderAction, Result], EffectSlider]] = []
+        for move, of_fader, came in zip(moves, sliders, results, strict=True):
+            values = {
+                slider: value
+                for slider in of_fader
+                if slider.virtual_id in (None, virtual.id)
+                and slider.effect_type in (None, effect.type)
+                and (value := _value_of(slider, type(effect), move.share)) is not None
+            }
+            going_first = _going_first(list(values))
+            for slider, value in values.items():
+                if slider in going_first:
+                    settings[slider.setting] = value
+                    movers.append((came, slider))
+                else:
+                    came.setdefault(slider, NOT_NOW)
+        if not movers:
+            continue
+        result = _set_sliders(ledfx, virtual, effect, settings)
+        for came, slider in movers:
+            if came.get(slider) != DONE:
+                came[slider] = result
+    for of_fader, came in zip(sliders, results, strict=True):
+        for slider in of_fader:
+            if slider not in came:
+                came[slider] = _why_nothing_moved(ledfx, slider)
+    return results
+
+
+def _going_first(sliders: Sequence[EffectSlider]) -> list[EffectSlider]:
+    """Those of one fader that count on a light, where all of them would move
+    something: those for its effect alone go before those for every effect. But what is
+    for this light always goes before what is for all."""
+    of_the_light = {one.setting for one in sliders if one.virtual_id is not None}
+    for_effect = [slider for slider in sliders if slider.effect_type is not None]
+    for_every = [slider for slider in sliders if slider.effect_type is None]
+    if for_effect and (
+        _any_for_the_light(for_effect) or not _any_for_the_light(for_every)
+    ):
+        sliders = for_effect
+    else:
+        # One that is the same but for its effect stands in for it.
+        named = {(one.virtual_id, one.setting): one for one in for_effect}
+        sliders = [named.get((one.virtual_id, one.setting), one) for one in for_every]
+    return [
+        one
+        for one in sliders
+        if one.virtual_id is not None or one.setting not in of_the_light
+    ]
+
+
+def _any_for_the_light(sliders: Sequence[EffectSlider]) -> bool:
+    return any(slider.virtual_id is not None for slider in sliders)
+
+
+def has_slider(effect_class: type[Effect], setting: str) -> bool:
+    """Whether the effect has a number with this name that people can slide."""
+    info = effect_class.config_model().model_fields.get(setting)
+    is_hidden = setting in (effect_class.HIDDEN_KEYS or ())
+    return info is not None and not is_hidden and value_at(info, 0) is not None
+
+
+def _value_of(
+    slider: EffectSlider, effect_class: type[Effect], share: float
+) -> float | None:
+    """None when the effect has no such slider."""
+    if not has_slider(effect_class, slider.setting):
+        return None
+    place = slider.from_share + (slider.to_share - slider.from_share) * share
+    return value_at(effect_class.config_model().model_fields[slider.setting], place)
+
+
+def _set_sliders(
+    ledfx: "LedFxCore", virtual: Virtual, effect: Effect, settings: Mapping[str, float]
+) -> Result:
+    now = effect.stored_config
+    new = {key: value for key, value in settings.items() if getattr(now, key) != value}
+    if not new:
+        return DONE
+    try:
+        change = PluginConfig.model_validate(new)
+        ledfx.virtuals.patch_effect(virtual.id, change, type_id=effect.type)
+    except Exception as error:  # noqa: BLE001 - failed logs it
+        return failed(error, doing="effect_slider")
+    return DONE
+
+
+def _why_nothing_moved(ledfx: "LedFxCore", slider: EffectSlider) -> Result:
+    """Of a slider that no effect has that runs now."""
+    if slider.virtual_id is None:
+        if slider.effect_type is not None:
+            return NOT_NOW
+        told = Message(
+            "no_effect_with_setting",
+            "None of the effects that are running has this setting.",
+        )
+        return Result(Outcome.NOT_NOW, told)
+    virtual = ledfx.virtuals.get(slider.virtual_id)
+    if virtual is None:
+        return Result(Outcome.FAILED, NotFound("Virtual", slider.virtual_id).told)
+    effect = virtual.running_effect
+    if slider.effect_type is not None and (
+        effect is None or effect.type != slider.effect_type
+    ):
+        return NOT_NOW
+    if effect is None:
+        return Result(Outcome.NOT_NOW, runs_nothing(virtual).told)
+    told = Message(
+        "effect_without_setting",
+        'The effect on "{light}" doesn\'t have this setting.',
+        light=virtual.name,
+    )
+    return Result(Outcome.NOT_NOW, told)

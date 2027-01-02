@@ -2741,6 +2741,8 @@ class VirtualReferences:
     # as they are.
     dmx_mappings: dict[str, list[str]]
     integration_ids: list[str]  # those that use one of the devices
+    # The ids of what buttons and faders do with them. These stay too.
+    control_mapping_ids: list[str]
 
 
 class Removal:
@@ -3974,6 +3976,7 @@ class VirtualManager:
             ),
             dmx_mappings=self._ledfx.integrations.entries_for_virtuals(virtual_ids),
             integration_ids=self._ledfx.integrations.using_devices(removal.device_ids),
+            control_mapping_ids=self._ledfx.controls.naming_virtuals(virtual_ids),
         )
 
     def _effects_name(self, virtual: Virtual, virtual_ids: Sequence[VirtualId]) -> bool:

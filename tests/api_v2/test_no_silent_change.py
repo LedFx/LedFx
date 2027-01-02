@@ -52,6 +52,7 @@ SHOWS: Mapping[str, Resource] = {
     "/colors/{color_id}": Resource.COLOR,
     "/config": Resource.CONFIG,
     "/devices": Resource.DEVICE,
+    "/control-mappings": Resource.CONTROL_MAPPING,
     "/devices/{device_id}": Resource.DEVICE,
     "/effects": Resource.EFFECT,
     "/effects/{effect_id}": Resource.EFFECT,
@@ -67,7 +68,6 @@ SHOWS: Mapping[str, Resource] = {
     "/integrations/{integration_id}": Resource.INTEGRATION,
     "/integrations/{integration_id}/listeners": Resource.INTEGRATION,
     "/integrations/{integration_id}/mappings": Resource.INTEGRATION,
-    "/integrations/{integration_id}/osc-mappings": Resource.INTEGRATION,
     "/jobs/{job_id}": Resource.JOB,
     "/now-playing": Resource.NOW_PLAYING,
     "/playlist-player": Resource.PLAYLIST_PLAYER,
@@ -122,6 +122,7 @@ NO_NOTICE = frozenset(
         "/effects/{effect_id}/usage",  # the same
         "/config/export",  # it holds everything
         "/system/support-package",  # the same, and the log
+        "/control-mappings/{control_mapping_id}",  # the list has it
         "/devices/{device_id}/removal",  # it follows the device and the virtuals
         "/effects/{effect_id}/presets/{preset_id}",  # the notice has the type
         "/gradients/{gradient_id}/usage",  # it follows virtuals, scenes and presets
@@ -138,7 +139,6 @@ NO_NOTICE = frozenset(
         "/integrations/{integration_id}/event-types",  # it follows the scenes
         "/integrations/{integration_id}/mappings/{mapping_id}",  # the list has it
         "/integrations/{integration_id}/osc",  # many times a second
-        "/integrations/{integration_id}/osc-mappings/{osc_mapping_id}",  # as above
         "/integrations/{integration_id}/speakers",  # read when a person chooses one
         "/integrations/{integration_id}/widgets",  # LedFx asks QLC+ each time
         "/scenes/{scene_id}/removal",  # it follows what uses the scene
@@ -183,8 +183,7 @@ DESK = "/integrations/int_desk000000"
 RAINBOW_LISTENER = "lst_0000000001"
 MIXER = "/integrations/int_m1xer00000"
 MATRIX_MAPPING = "dmx_0000000001"
-PHONE = "/integrations/int_ph0ne00000"
-OFF_MESSAGE = "osc_0000000001"
+OFF_BUTTON = "ctl_0000000001"
 SONG_MOMENT = "mom_0000000001"
 WAVE = "eff_0000000001"
 DRAFT = "drf_0000000001"
@@ -299,15 +298,18 @@ CALLS: Mapping[str, Call] = {
     "DELETE /integrations/{integration_id}/mappings/{mapping_id}": Call(
         f"{MIXER}/mappings/{MATRIX_MAPPING}"
     ),
-    "POST /integrations/{integration_id}/osc-mappings": Call(
-        f"{PHONE}/osc-mappings",
-        {"message": "/fader", "action": {"type": "brightness"}},
+    "POST /control-mappings": Call(
+        "/control-mappings",
+        {
+            "control": {"type": "osc", "message": "/fader"},
+            "action": {"type": "brightness"},
+        },
     ),
-    "PATCH /integrations/{integration_id}/osc-mappings/{osc_mapping_id}": Call(
-        f"{PHONE}/osc-mappings/{OFF_MESSAGE}", {"active": False}
+    "PATCH /control-mappings/{control_mapping_id}": Call(
+        f"/control-mappings/{OFF_BUTTON}", {"active": False}
     ),
-    "DELETE /integrations/{integration_id}/osc-mappings/{osc_mapping_id}": Call(
-        f"{PHONE}/osc-mappings/{OFF_MESSAGE}"
+    "DELETE /control-mappings/{control_mapping_id}": Call(
+        f"/control-mappings/{OFF_BUTTON}"
     ),
     "POST /song-moments": Call(
         "/song-moments",
@@ -645,20 +647,13 @@ CONFIG: dict[str, object] = {
                 ]
             },
         },
+    ],
+    "control_mappings": [
         {
-            "id": "int_ph0ne00000",
-            "type": "osc_control",
-            "config": {"name": "Phone"},
-            "data": {
-                "mappings": [
-                    {
-                        "id": OFF_MESSAGE,
-                        "message": "/off",
-                        "action": {"type": "lights_off"},
-                    }
-                ]
-            },
-        },
+            "id": OFF_BUTTON,
+            "control": {"type": "osc", "message": "/off"},
+            "action": {"type": "lights_off"},
+        }
     ],
 }
 
@@ -719,8 +714,12 @@ async def v2_ledfx(
 
 
 Shown = dict[tuple[Resource, str | None], list[object]]
-# No route reads one of these, and what the list has as its id.
-_ONLY_IN_A_LIST = {Resource.ASSET: "path", Resource.SONG_MOMENT: "id"}
+# The list shows each of these whole, and what the list has as its id.
+_ONLY_IN_A_LIST = {
+    Resource.ASSET: "path",
+    Resource.SONG_MOMENT: "id",
+    Resource.CONTROL_MAPPING: "id",
+}
 
 
 async def _shown(client: Client) -> Shown:

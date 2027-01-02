@@ -8,12 +8,12 @@ from pydantic import TypeAdapter, ValidationError
 from typing_extensions import TypeForm
 
 from ledfx.api.v2.models.ids import (
+    ControlMappingIdParam,
     DeviceIdParam,
     IntegrationIdParam,
     JobIdParam,
     ListenerIdParam,
     MappingIdParam,
-    OscMappingIdParam,
     PadSetIdParam,
     PlaylistIdParam,
     SceneIdParam,
@@ -42,7 +42,7 @@ from ledfx.ids import IdKind, new_id
         (SceneIdParam, IdKind.SCENE),
         (PlaylistIdParam, IdKind.PLAYLIST),
         (MappingIdParam, IdKind.DMX_MAPPING),
-        (OscMappingIdParam, IdKind.OSC_MAPPING),
+        (ControlMappingIdParam, IdKind.CONTROL_MAPPING),
         (ListenerIdParam, IdKind.QLC_LISTENER),
     ],
 )

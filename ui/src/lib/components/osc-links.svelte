@@ -2,8 +2,9 @@
 <script lang="ts">
 	import type { Integration, OscDraft, OscHeard, OscLink, OscLive } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
-	import { Finder } from '$lib/osc';
+	import { Finder, isInTheWay } from '$lib/osc';
 	import { m } from '$lib/paraglide/messages.js';
+	import { connection } from '$lib/state/connection.svelte';
 	import { Reading } from '$lib/state/reading.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { numberAsSent, timeOfDay, withStop } from '$lib/text';
@@ -20,12 +21,12 @@
 
 	let links = $state.raw<OscLink[]>();
 	const reading = new Reading(async () => {
-		links = await ledfx.api.oscLinks(integration.id);
+		links = await ledfx.api.oscLinks();
 	});
-	// A change of the links is told as a change of the integration, which is then another object.
 	$effect(() => {
-		void integration;
+		void connection.times; // what changed while LedFx was gone
 		void reading.read();
+		return ledfx.onControlsChanged(reading.read);
 	});
 
 	const id = $derived(integration.id);
@@ -55,6 +56,21 @@
 		editing = true;
 	}
 
+	/** As the settings of LedFx's effects are called: color_shift is Color shift. */
+	const inWords = (setting: string) =>
+		setting.charAt(0).toUpperCase() + setting.slice(1).replaceAll('_', ' ');
+	function labelOfSlider({ light, slider }: OscLink): string {
+		const { setting: key, effect } = slider!;
+		const setting = inWords(key);
+		const name = light === null ? undefined : ledfx.virtual(light)?.name;
+		const ofOne = () =>
+			name === undefined
+				? m.osc_links_slider_gone({ setting })
+				: m.osc_links_slider({ setting, name });
+		const moves = light === null ? m.osc_links_all_slider({ setting }) : ofOne();
+		if (effect === null) return moves;
+		return m.osc_links_slider_only_with({ moves, effect: ledfx.effectName(effect) });
+	}
 	const nameOf = ({ does, scene, playlist, venue, light }: OscDraft): string | undefined => {
 		if (does === 'scene') return scene && ledfx.scene(scene)?.name;
 		if (does === 'playlist') return playlist && ledfx.playlist(playlist)?.name;
@@ -77,6 +93,8 @@
 				return m.osc_links_off();
 			case 'pad':
 				return name === undefined ? m.osc_links_pad_gone({ pad }) : m.osc_links_pad({ pad, name });
+			case 'slider':
+				return labelOfSlider(link);
 			case 'brightness':
 				if (link.light === null) return m.osc_links_all_brightness();
 				return name === undefined
@@ -91,6 +109,8 @@
 				return m.osc_links_did_next();
 			case 'stop':
 				return m.osc_links_did_stop();
+			case 'slider':
+				return m.osc_links_did_slider({ name: labelOfSlider(link) });
 			case 'off':
 				return m.osc_links_did_off();
 			case 'brightness':
@@ -109,8 +129,8 @@
 			link.does === 'brightness'
 				? m.osc_links_range({
 						message: link.message,
-						from: numberAsSent(link.darkAt),
-						to: numberAsSent(link.fullAt)
+						from: numberAsSent(link.atBottom),
+						to: numberAsSent(link.atTop)
 					})
 				: link.message,
 		isLiteral: link.does !== 'brightness',
@@ -118,13 +138,14 @@
 	});
 
 	/** What came of a message. LedFx can tell of it before the page has read its link. */
-	function outcomeOf({ message, value, outcome, why }: OscHeard) {
-		const link = links?.find((link) => link.message === message);
+	function outcomeOf({ value, outcome, why, link: id }: OscHeard) {
+		const link = links?.find((link) => link.id === id);
 		const neutral = (text: string) => ({ tone: 'neutral' as const, text });
 		if (outcome === 'failed') return { tone: 'bad' as const, text: why ?? '' };
 		if (outcome === 'not_set_up' || !link) return neutral(m.osc_links_not_set_up());
 		if (outcome === 'switched_off')
 			return neutral(m.osc_links_switched_off({ name: labelOf(link) }));
+		if (outcome === 'not_now') return neutral(why ?? m.osc_links_not_now());
 		if (outcome === 'done') return { tone: 'good' as const, text: didOf(link) };
 		const isStuck = link.does === 'brightness' && value === null;
 		return neutral(isStuck ? m.osc_links_no_number() : m.osc_links_ready());
@@ -215,10 +236,9 @@
 		failed={reading.problem !== undefined}
 		about={aboutOf}
 		empty={m.osc_links_empty()}
-		turn={(link, active) =>
-			reading.change(ledfx.api.setOscLinkActive(integration.id, link.id, active))}
+		turn={(link, active) => reading.change(ledfx.api.setOscLinkActive(link.id, active))}
 		{edit}
-		remove={(link) => reading.change(ledfx.api.removeOscLink(integration.id, link.id))}
+		remove={(link) => reading.change(ledfx.api.removeOscLink(link.id))}
 		removeAbout={m.osc_links_remove_about()}
 		beside={counts.length > 0 ? missed : undefined}
 	/>
@@ -232,10 +252,11 @@
 	{message}
 	heard={live?.messages}
 	{isListening}
-	takenBy={(message) => {
-		const other = links?.find((link) => link.message === message && link.id !== edited?.id);
+	takenBy={(draft) => {
+		const other = links?.find(
+			(link) => link.message === draft.message && link.id !== edited?.id && isInTheWay(draft, link)
+		);
 		return other && labelOf(other);
 	}}
-	save={(link) =>
-		reading.change(ledfx.api.saveOscLink(integration.id, { ...link, id: edited?.id }))}
+	save={(link) => reading.change(ledfx.api.saveOscLink({ ...link, id: edited?.id }))}
 />

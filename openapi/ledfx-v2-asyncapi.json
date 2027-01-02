@@ -1103,6 +1103,37 @@
         "title": "LogLine",
         "type": "object"
       },
+      "MappingDid": {
+        "description": "What one mapping of a button or a fader did last.",
+        "properties": {
+          "control_mapping_id": {
+            "title": "Control mapping",
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome",
+            "description": "switched_off, when it is; nothing, when it did nothing yet, as with a button that was only let go; not_now, when it isn't for the effects that run now, or another mapping of the same fader goes first; done; or failed"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WhyNot"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it failed, or did nothing with the effects that run now"
+          }
+        },
+        "required": [
+          "control_mapping_id",
+          "outcome",
+          "why"
+        ],
+        "title": "MappingDid",
+        "type": "object"
+      },
       "MessageFromClient": {
         "description": "What another client sent.",
         "properties": {
@@ -1354,14 +1385,22 @@
             "title": "Last heard at",
             "type": "string"
           },
+          "mappings": {
+            "description": "What each mapping with this message did last",
+            "items": {
+              "$ref": "#/components/schemas/MappingDid"
+            },
+            "title": "Mappings",
+            "type": "array"
+          },
           "message": {
-            "description": "As a mapping names it",
+            "description": "As the control of a mapping names it",
             "title": "Message",
             "type": "string"
           },
           "outcome": {
             "$ref": "#/components/schemas/Outcome",
-            "description": "What came of it: not_set_up, when no mapping has it; switched_off, when its mapping is; nothing, when it did nothing yet, as a button that was only let go; done; or failed"
+            "description": "What came of it: not_set_up, when no mapping has it, or as in mappings. Of several, it is the first of done, failed, not_now, nothing and switched_off"
           },
           "times": {
             "description": "How often it came since LedFx listens",
@@ -1383,7 +1422,7 @@
           "why": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OscReason"
+                "$ref": "#/components/schemas/WhyNot"
               },
               {
                 "type": "null"
@@ -1398,7 +1437,8 @@
           "times",
           "last_heard_at",
           "outcome",
-          "why"
+          "why",
+          "mappings"
         ],
         "title": "OscHeardMessage",
         "type": "object"
@@ -1413,7 +1453,7 @@
           "why_not": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OscReason"
+                "$ref": "#/components/schemas/WhyNot"
               },
               {
                 "type": "null"
@@ -1429,39 +1469,13 @@
         "title": "OscPort",
         "type": "object"
       },
-      "OscReason": {
-        "description": "Why something does not work.",
-        "properties": {
-          "message": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/MessageKey"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English"
-          },
-          "reason": {
-            "description": "A sentence for people, in English",
-            "title": "Reason",
-            "type": "string"
-          }
-        },
-        "required": [
-          "reason",
-          "message"
-        ],
-        "title": "OscReason",
-        "type": "object"
-      },
       "Outcome": {
-        "description": "What a message did last.",
+        "description": "What came of a button or a fader, the last time that somebody used it.",
         "enum": [
           "not_set_up",
           "switched_off",
           "nothing",
+          "not_now",
           "done",
           "failed"
         ],
@@ -1659,6 +1673,7 @@
           "snapcast_server",
           "pad_set",
           "song_moment",
+          "control_mapping",
           "migration_report",
           "problem_recording",
           "job",
@@ -1963,7 +1978,7 @@
                 "items": {
                   "$ref": "#/components/schemas/Resource"
                 },
-                "maxItems": 28,
+                "maxItems": 29,
                 "minItems": 1,
                 "type": "array"
               },
@@ -2538,6 +2553,33 @@
           "devices"
         ],
         "title": "VirtualDiagnostics",
+        "type": "object"
+      },
+      "WhyNot": {
+        "description": "Why something does not work.",
+        "properties": {
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English"
+          },
+          "reason": {
+            "description": "A sentence for people, in English",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "message"
+        ],
+        "title": "WhyNot",
         "type": "object"
       }
     }
