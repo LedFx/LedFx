@@ -2600,10 +2600,10 @@ class Virtual:
                         effect.frequency_range_changed()
 
             # if a virtual level config change impacts a 2d effect layout, then trigger an init
-            if (new.rows != old.rows or new.rotate != old.rotate) and hasattr(
-                self._active_effect, "set_init"
-            ):
-                self._active_effect.set_init()
+            if new.rows != old.rows or new.rotate != old.rotate:
+                for effect in (self._active_effect, self._draft):
+                    if effect is not None and hasattr(effect, "set_init"):
+                        effect.set_init()
 
             if mapping_changed:
                 self._compile_device_remap()
@@ -4633,7 +4633,8 @@ class VirtualManager:
         transition is shown, with fallback also when the current effect comes back;
         None shows it only without fallback. With store False the effect only
         runs: nothing is stored or saved, so a restart brings back the stored
-        effect. A built effect draws on from where goes_on_from is.
+        effect. A built effect draws on from where goes_on_from is, and takes over the
+        effects of LedFx in it. When that raises, call goes_on_from.goes_on_itself.
         """
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
@@ -4654,7 +4655,7 @@ class VirtualManager:
         if somebody_chose:
             effect.chosen_places = effect.PARTS
         if goes_on_from is not None and isinstance(effect, BuiltEffect):
-            effect.go_on_from(goes_on_from)
+            effect.take_over_from(goes_on_from)
         self._start_effect(
             virtual, effect, fallback, transition=transition, store=store
         )

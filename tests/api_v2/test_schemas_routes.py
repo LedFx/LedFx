@@ -579,6 +579,7 @@ async def test_an_effect_says_what_its_form_shows(v2_client: Client) -> None:
         "uses_melbank_range": False,
         "uses_rows": True,
         "usable_as_part": False,
+        "usable_as_layer": False,
         "advanced": ["diag"],
         # "advanced" is the UI's own state, not a setting.
         "hidden": ["background_color", "background_brightness", "blur", "advanced"],

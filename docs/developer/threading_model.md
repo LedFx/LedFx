@@ -549,7 +549,9 @@ Take locks in this order, and never the other way round:
 3. `Effect.lock` (`ledfx/effects/__init__.py`). An effect that runs others as its
    parts (`ledfx/effects/parts.py`) takes its own first, then that of a part. The
    audio thread tells the parts themselves, and never takes the lock of the effect
-   that has them
+   that has them. An effect that people build runs the effects in its layers the same
+   way. Saving a draft takes the lock of the draft's effect first, then that of the
+   saved one, which isn't on a light yet, to hand them over
 4. `Device.lock` (`ledfx/devices/__init__.py`)
 5. a device's `device_lock`
 6. `SharedOutput._filling` (`ledfx/devices/shared_universes.py`), held while a device

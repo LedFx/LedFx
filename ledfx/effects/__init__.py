@@ -726,6 +726,14 @@ def without_missing_virtuals(
     return config.with_values(**defaults) if defaults else config
 
 
+def is_usable_as_layer(effect: type[Effect]) -> bool:
+    """Whether an effect that people build can have this one of LedFx as a layer. Not one
+    that runs others itself, nor one that names a light: a built effect runs on any, so
+    that one could end up showing itself."""
+    names_a_light = fields_from_source(effect.config_model(), "virtuals")
+    return not (effect.PARTS or effect.ONLY_AS_PART or names_a_light)
+
+
 class EffectRegistry(RegistryLoader[Effect]):
     """Thin wrapper around the effect registry that manages effects"""
 
@@ -890,6 +898,28 @@ class EffectRegistry(RegistryLoader[Effect]):
                 with_ids=first["msg"],
             ) from err
         return EffectPart(type=part.type, config=config.as_dict())
+
+    def ensure_usable_as_layer(self, type_id: str) -> None:
+        """Invalid for a type that is unknown, or can't be a layer of a built effect."""
+        if not self.knows(type_id):
+            raise Invalid(unknown_type("effect", type_id))
+        effect = self.get_class(type_id)
+        if type_id in self._saved_types or not is_usable_as_layer(effect):
+            raise Invalid(
+                Message(
+                    "effect_not_usable_as_layer",
+                    "The effect {effect} can't be a layer of another effect",
+                    effect=effect.NAME,
+                )
+            )
+
+    def settings_of_layer(
+        self, type_id: str, settings: Mapping[str, object]
+    ) -> PluginConfig:
+        """The settings of an effect of LedFx that a built one shows as a layer. Raises
+        as ensure_usable_as_layer does, and ValidationError for a bad setting."""
+        self.ensure_usable_as_layer(type_id)
+        return self.validate_config(type_id, settings)
 
     def new_part(self, part: EffectPart) -> Effect:
         """A new effect for a part. It isn't listed here as others are: it goes with

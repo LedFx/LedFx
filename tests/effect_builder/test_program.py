@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from ledfx.effect_builder.cost import estimate_cost
-from ledfx.effect_builder.description import read_description
+from ledfx.effect_builder.description import palette_ids, read_description
 from ledfx.effect_builder.drawing import DRAWERS, WavesDrawer
 from ledfx.effect_builder.follow import Signals
 from ledfx.effect_builder.frame import Floats, Grid
@@ -16,7 +16,6 @@ from ledfx.effect_builder.program import (
     NodeFailed,
     Program,
     compile_program,
-    palette_ids,
 )
 from ledfx.effect_builder.sources import SourceName
 
@@ -546,7 +545,8 @@ def test_nothing_costs_nothing() -> None:
 
 
 def test_every_type_has_a_cost() -> None:
-    for node_type in NODE_TYPES:
+    # What an effect of LedFx takes is only known once it runs.
+    for node_type in NODE_TYPES.keys() - {"effect"}:
         inputs = {"image": "b"} if node_type == "layer" else dict[str, str]()
         nodes = (_node("a", node_type, inputs=inputs), _node("b"))
         assert estimate_cost(_program(*nodes)).by_node["a"] > 0
@@ -569,7 +569,7 @@ def _any_number(rng: random.Random) -> object:
 
 def _any_effect(rng: random.Random) -> list[Json]:
     """Layers over one another, the last of them on top and called a."""
-    generators = [name for name in NODE_TYPES if name != "layer"]
+    generators = [name for name in DRAWERS if name != "layer"]
     nodes: list[Json] = []
     count = rng.randint(1, 6)
     for index in range(count):

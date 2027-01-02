@@ -43,6 +43,7 @@ class DraftJson(TypedDict):
     problem: ProblemOfDraftJson | None
     missing_pictures: list[str]
     slowed: str | None
+    slowest_node: str | None
     virtual_id: str | None
     light_lost: str | None
     shape: dict[str, int] | None
@@ -97,6 +98,7 @@ async def test_a_draft_from_its_first_definition_to_its_end(
         "problem": None,
         "missing_pictures": [],
         "slowed": None,
+        "slowest_node": None,
         "virtual_id": IDS.bird,
         "light_lost": None,
         "shape": {"pixel_count": 50, "rows": 1},

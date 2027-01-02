@@ -58,7 +58,7 @@ async def create_effect_draft(body: EffectDraftCreate, ledfx: LedFxDep) -> Effec
     definition, and when the light can't draw it in time.
     """
     draft = await ledfx.drafts.create(
-        checked(body.definition),
+        checked(body.definition, ledfx.effects),
         duration_s=body.duration_s,
         name=body.name,
         effect_id=body.effect_id,
@@ -93,7 +93,7 @@ async def update_effect_draft(
     update = body.apply(EffectDraftUpdate.of(draft))
     changes: DraftChanges = {}
     if "definition" in body.data:
-        changes["description"] = checked(update.definition)
+        changes["description"] = checked(update.definition, ledfx.effects)
     if "name" in body.data:
         changes["name"] = update.name
     if "duration_s" in body.data:

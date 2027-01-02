@@ -80,7 +80,10 @@ async def test_every_setting_can_be_shown(v2_client: Client) -> None:
         assert "description" not in node["schema"]
         for name, setting in node["schema"]["properties"].items():
             where = f"{node['type']}.{name}"
-            assert {"title", "description", "type", "default"} <= setting.keys(), where
+            assert {"title", "description", "default"} <= setting.keys(), where
+            if node["type"] == "effect":
+                continue  # which one, and its settings are those of its own schema
+            assert "type" in setting, where
             if setting["type"] in ("number", "integer"):
                 assert {"minimum", "maximum", "x-ledfx-varies"} <= setting.keys(), where
             if "enum" in setting:

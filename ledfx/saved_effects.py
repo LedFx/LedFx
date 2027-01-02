@@ -19,10 +19,11 @@ from ledfx.effect_builder.description import (
     Document,
     Problem,
     has_palette_id,
+    palette_ids,
     read_description,
     with_palette_id_replaced,
 )
-from ledfx.effect_builder.program import palette_ids, picture_srcs
+from ledfx.effect_builder.program import all_pictures, picture_srcs
 from ledfx.effect_builder.saved_type import (
     EffectChange,
     SavedEffect,
@@ -155,7 +156,7 @@ class SavedEffects:
         return {
             effect_id: saved_type.NAME
             for effect_id, saved_type in self._types.items()
-            if any(is_it(src) for src in picture_srcs(saved_type.DESCRIPTION))
+            if any(is_it(src) for src in all_pictures(saved_type.DESCRIPTION))
         }
 
     def usage(self, effect_id: str) -> UsedBy:
@@ -242,7 +243,12 @@ class SavedEffects:
         for effect_id, saved_type in list(self._types.items()):
             description = saved_type.DESCRIPTION
             if has_palette_id(description, palette_id):
-                mended = with_palette_id_replaced(description, palette_id, value)
+                mended = with_palette_id_replaced(
+                    description,
+                    palette_id,
+                    value,
+                    self._ledfx.effects.settings_of_layer,
+                )
                 self._store(effect_id, saved_type.NAME, mended)
 
     def _ensure_free(self, name: str, renamed_id: str | None = None) -> None:
@@ -305,7 +311,10 @@ class SavedEffects:
                 )
             )
         try:
-            self._offer(effect_id, stored.name, read_description(stored.definition))
+            description = read_description(
+                stored.definition, self._ledfx.effects.settings_of_layer
+            )
+            self._offer(effect_id, stored.name, description)
         except DescriptionRefused:
             raise
         except Exception as error:

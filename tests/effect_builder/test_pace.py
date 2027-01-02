@@ -12,14 +12,21 @@ class _Frames:
         self.keeper = PaceKeeper(pace)
         self.now = 100.0
 
-    def draw(self, seconds: float, *taken: float, worked: float | None = None) -> Pace:
+    def draw(
+        self,
+        seconds: float,
+        *taken: float,
+        worked: float | None = None,
+        by_effects: float = 0.0,
+    ) -> Pace:
         """Frames for so many seconds, that take these times in turn. All of it is
-        their own work, unless worked says how much is."""
+        their own work, unless worked says how much is. by_effects comes on top: what
+        effects of LedFx take in each."""
         for index in range(round(seconds * 60)):
             self.now += 1 / 60
             took = taken[index % len(taken)]
             own = took if worked is None else worked
-            self.keeper.drew(took, own, BUDGET, self.now)
+            self.keeper.drew(took + by_effects, own, BUDGET, self.now, by_effects)
         return self.keeper.pace
 
 
@@ -146,3 +153,42 @@ def test_one_busy_moment_starts_the_wait_again() -> None:
     frames.draw(1, 0.9 * BUDGET)
     assert frames.draw(8, 0.1 * BUDGET) is Pace.HALF_SIZE
     assert frames.draw(4, 0.1 * BUDGET) is Pace.FULL
+
+
+# ---- with effects of LedFx in its layers -------------------------------------
+
+
+def test_effects_that_take_most_of_the_time_are_drawn_less_often_and_not_coarser() -> (
+    None
+):
+    frames = _Frames()
+    for seconds in (0.6, 60):
+        pace = frames.draw(seconds, 0.1 * BUDGET, by_effects=9 * BUDGET)
+        assert pace is Pace.EVERY_SECOND_FRAME
+    assert not frames.keeper.too_slow
+
+
+def test_layers_that_take_most_of_the_time_are_coarser_first() -> None:
+    frames = _Frames()
+    assert frames.draw(0.6, 0.9 * BUDGET, by_effects=0.5 * BUDGET) is Pace.HALF_SIZE
+    assert frames.draw(0.6, 9 * BUDGET, by_effects=0.5 * BUDGET) is Pace.HALF_RATE
+
+
+def test_only_the_layers_themselves_can_be_too_slow() -> None:
+    frames = _Frames(Pace.HALF_RATE)
+    frames.draw(1, 1.9 * BUDGET, by_effects=1.8 * BUDGET)
+    assert not frames.keeper.too_slow
+    frames.draw(1, 2.1 * BUDGET, by_effects=0.5 * BUDGET)
+    assert frames.keeper.too_slow
+
+
+def test_effects_that_have_time_again_are_drawn_in_every_frame_again() -> None:
+    frames = _Frames(Pace.EVERY_SECOND_FRAME)
+    assert frames.draw(9, 0, by_effects=0.6 * BUDGET) is Pace.EVERY_SECOND_FRAME
+    assert frames.draw(3, 0, by_effects=0.6 * BUDGET) is Pace.FULL
+
+
+def test_from_half_the_rate_effects_get_their_full_size_back_first() -> None:
+    frames = _Frames(Pace.HALF_RATE)
+    pace = frames.draw(12, 0.01 * BUDGET, by_effects=1.2 * BUDGET)
+    assert pace is Pace.EVERY_SECOND_FRAME

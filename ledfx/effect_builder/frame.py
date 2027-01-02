@@ -14,6 +14,8 @@ from typing import TYPE_CHECKING, cast
 
 import numpy as np
 from numpy.typing import NDArray
+from PIL import Image as PilImage
+from typing_extensions import override
 
 from ledfx.color import RGB, parse_gradient
 from ledfx.effect_builder.formula import Numbers
@@ -103,6 +105,19 @@ class Image:
         """The brightest channel of each pixel: what it is as a mask."""
         color = self.color
         return np.maximum(np.maximum(color[..., 0], color[..., 1]), color[..., 2])
+
+
+class EffectImage(Image):
+    """What an effect of LedFx shows. As a mask its brightness counts, as in a Blender:
+    a pure blue one is nearly dark."""
+
+    @cached_property
+    @override
+    def strength(self) -> Floats:
+        # In Pillow's whole numbers, so that it cuts off where a Blender does.
+        whole = np.rint(self.color * np.float32(255)).astype(np.uint8)
+        brightness = np.asarray(PilImage.fromarray(whole).convert("L"))
+        return np.multiply(brightness, np.float32(1 / 255), dtype=np.float32)
 
 
 DARK = Image(np.zeros((1, 1, 3), dtype=np.float32), np.float32(0))

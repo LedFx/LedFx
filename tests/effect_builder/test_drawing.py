@@ -584,4 +584,5 @@ def test_every_image_is_a_proper_one(node_type: str, grid: Grid) -> None:
 
 
 def test_every_type_can_be_drawn() -> None:
-    assert set(DRAWERS) == set(NODE_TYPES)
+    # An effect of LedFx draws itself: see test_whole_effects.py.
+    assert set(DRAWERS) == set(NODE_TYPES) - {"effect"}

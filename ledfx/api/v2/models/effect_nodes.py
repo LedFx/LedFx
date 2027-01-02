@@ -13,11 +13,17 @@ from pydantic import BaseModel, ConfigDict, Field, create_model
 from pydantic.config import JsonDict
 from pydantic.fields import FieldInfo
 
-from ledfx.api.v2.models.plugins import literal_of
+from ledfx.api.v2.models.plugins import EffectConfigBody, TypeId, literal_of
 from ledfx.configuration.jsonshape import as_dict
 from ledfx.effect_builder.description import MAX_DIALS, MAX_NODES, VERSION
 from ledfx.effect_builder.description import Dial as EngineDial
-from ledfx.effect_builder.node_types import NODE_TYPES, NodeId, NodeType, Params
+from ledfx.effect_builder.node_types import (
+    NODE_TYPES,
+    EffectParams,
+    NodeId,
+    NodeType,
+    Params,
+)
 from ledfx.effect_builder.parameters import X_VARIES, Number, Varies, number_of
 from ledfx.effect_builder.sources import SourceName
 
@@ -72,6 +78,16 @@ class ByFormula(BaseModel):
     value: _PlainValue = None
 
 
+class EffectInLayer(BaseModel):
+    """An effect that comes with LedFx: one with usable_as_layer in GET /schemas/effect.
+    Settings left out have their defaults."""
+
+    model_config = _CLOSED
+
+    type: TypeId
+    config: EffectConfigBody = Field(default_factory=dict)
+
+
 def _number(field: FieldInfo, number: Number) -> tuple[object, object]:
     plain = Annotated[float, Field(ge=number.lowest, le=number.highest)]
     is_plain = number.varies is Varies.NEVER
@@ -90,7 +106,9 @@ def _params_model(type_id: str, params: type[Params]) -> type[BaseModel]:
     fields: dict[str, tuple[object, object]] = {}
     for name, field in params.model_fields.items():
         number = number_of(field)
-        if number is None:
+        if params is EffectParams:
+            fields[name] = EffectInLayer | None, copy.copy(field)
+        elif number is None:
             fields[name] = field.annotation, copy.copy(field)
         else:
             fields[name] = _number(field, number)

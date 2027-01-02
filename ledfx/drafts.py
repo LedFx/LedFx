@@ -25,6 +25,7 @@ from ledfx.drawing import Drawn
 from ledfx.effect_builder.description import (
     Description,
     has_palette_id,
+    palette_ids,
     with_palette_id_replaced,
 )
 from ledfx.effect_builder.effect import (
@@ -43,7 +44,6 @@ from ledfx.effect_builder.pictures import Pictures, without_missing
 from ledfx.effect_builder.program import (
     Memory,
     NodeFailed,
-    palette_ids,
     picture_srcs,
 )
 from ledfx.effect_builder.screen import LOWEST_FPS, SCREEN_FPS, Screen, Shape, shape_of
@@ -106,6 +106,7 @@ class _Status:
     pace: Pace
     is_dark: bool
     too_slow: bool
+    slowest_node: str | None
     # Of what it is drawn on, or was last. None: it was never on anything.
     shape: Shape | None
 
@@ -145,6 +146,7 @@ class DraftEffect(BuiltEffect):
             self.pace,
             self.is_dark,
             self.too_slow,
+            self.slowest_node,
             self._shape,
         )
 
@@ -543,6 +545,7 @@ class Drafts:
                     draft.virtual_id, change.entry.id, None, goes_on_from=draft.effect
                 )
             except Exception:
+                draft.effect.goes_on_itself()
                 self._show_on_screen(draft)  # if it has lost its light by then
                 raise
             finally:
@@ -567,15 +570,16 @@ class Drafts:
         value, also in a node that isn't drawn. A definition with an id that is gone
         would be refused."""
         assert_loop_thread(self._ledfx.loop)
+        settings_of = self._ledfx.effects.settings_of_layer
         for sent in self._being_checked:
             if has_palette_id(sent.description, palette_id):
                 sent.description = with_palette_id_replaced(
-                    sent.description, palette_id, value
+                    sent.description, palette_id, value, settings_of
                 )
         for draft in self._drafts.values():
             if has_palette_id(draft.description, palette_id):
                 draft.description = with_palette_id_replaced(
-                    draft.description, palette_id, value
+                    draft.description, palette_id, value, settings_of
                 )
                 self._changed(draft)
 
@@ -910,7 +914,7 @@ class Drafts:
                 try_out,
                 version,
                 grid_of(canvas),
-                budget_of(canvas),
+                budget_of(canvas, has_whole_effects=version.has_whole_effects),
                 Memory(pictures=pictures),
                 SILENCE,
             )

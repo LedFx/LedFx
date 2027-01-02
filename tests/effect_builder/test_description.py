@@ -342,7 +342,7 @@ def test_a_palette_id_must_exist_only_in_a_request() -> None:
         document = _with_params("solid", color="col_abcdefghjk")
         assert read_description(document).drawn_nodes
         with pytest.raises(DescriptionRefused) as refused:
-            read_description(document, RUNTIME_CONTEXT)
+            read_description(document, context=RUNTIME_CONTEXT)
     finally:
         register_enum_source("colors", before or EnumSource(options=list))
     [problem] = refused.value.problems
