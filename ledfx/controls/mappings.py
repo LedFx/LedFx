@@ -13,6 +13,7 @@ from pydantic import (
 )
 
 from ledfx.actions import Action
+from ledfx.errors import Invalid
 from ledfx.ids import IdKind, id_pattern
 from ledfx.messages import BadValue, Message
 from ledfx.osc_messages import MAX_NAME
@@ -45,6 +46,13 @@ def osc_key(message: str) -> ControlKey:
     return ControlKey("osc", message)
 
 
+_RANGE = frozenset({"sends_at_bottom", "sends_at_top"})
+_NO_RANGE = Message(
+    "osc_fader_without_a_range",
+    "A fader can't send the same number at its bottom and at its top",
+)
+
+
 class OscControl(BaseModel):
     """A button or a fader that sends an OSC message."""
 
@@ -64,13 +72,12 @@ class OscControl(BaseModel):
 
     @model_validator(mode="after")
     def _has_a_range(self) -> Self:
-        if self.sends_at_bottom == self.sends_at_top:
-            raise BadValue(
-                Message(
-                    "osc_fader_without_a_range",
-                    "A fader can't send the same number at its bottom and at its top",
-                )
-            )
+        # With one of them, with_range_of finds out the other, and then checks.
+        if (
+            self.model_fields_set >= _RANGE
+            and self.sends_at_bottom == self.sends_at_top
+        ):
+            raise BadValue(_NO_RANGE)
         return self
 
     @property
@@ -82,13 +89,15 @@ class OscControl(BaseModel):
         way = self.sends_at_top - self.sends_at_bottom
         return min(1.0, max(0.0, (value - self.sends_at_bottom) / way))
 
-    def with_range_of(self, known: Self) -> Self:
-        """This one, with the range of the same fader where it was given none."""
-        given = self.model_fields_set
-        missing = {"sends_at_bottom", "sends_at_top"} - given
-        return type(self).model_validate(
-            {**self.model_dump(), **known.model_dump(include=missing)}
-        )
+    def with_range_of(self, known: Self | None) -> Self:
+        """This one, with both ends of its range: where it was given none, that of the
+        same fader, if known. Raises Invalid when they are the same number."""
+        values = self.model_dump()
+        if known is not None:
+            values |= known.model_dump(include={*_RANGE - self.model_fields_set})
+        if values["sends_at_bottom"] == values["sends_at_top"]:
+            raise Invalid(_NO_RANGE, loc=("body", "control"))
+        return type(self).model_validate(values)
 
 
 class ControlMappingSettings(BaseModel):

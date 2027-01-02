@@ -309,6 +309,7 @@ def _going_first(sliders: Sequence[EffectSlider]) -> list[EffectSlider]:
     """Those of one fader that count on a light, where all of them would move
     something: those for its effect alone go before those for every effect. But what is
     for this light always goes before what is for all."""
+    of_the_light = {one.setting for one in sliders if one.virtual_id is not None}
     for_effect = [slider for slider in sliders if slider.effect_type is not None]
     for_every = [slider for slider in sliders if slider.effect_type is None]
     if for_effect and (
@@ -317,7 +318,6 @@ def _going_first(sliders: Sequence[EffectSlider]) -> list[EffectSlider]:
         sliders = for_effect
     else:
         sliders = for_every
-    of_the_light = {one.setting for one in sliders if one.virtual_id is not None}
     return [
         one
         for one in sliders

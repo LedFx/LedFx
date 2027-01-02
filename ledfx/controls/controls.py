@@ -31,7 +31,7 @@ from ledfx.controls.mappings import (
     ControlMappingSettings,
     OscControl,
 )
-from ledfx.errors import InUse, NotFound, ensure_writable
+from ledfx.errors import InUse, Invalid, NotFound, ensure_writable
 from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
 from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import assert_loop_thread
@@ -193,8 +193,9 @@ class Controls:
         for stored in ledfx.config.control_mappings:
             try:
                 mapping = ControlMapping.model_validate(stored)
+                mapping.control.with_range_of(None)
                 self._check_fits(mapping)
-            except (ValidationError, InUse):
+            except (ValidationError, Invalid, InUse):
                 # A later LedFx can have stored it. It stays in config.json.
                 self._not_read.append(stored)
             else:
@@ -272,12 +273,14 @@ class Controls:
         self._store([row for row in self._rows if row is not gone])
 
     def _put(self, mapping: ControlMapping) -> ControlMapping:
-        """In the place of the one with its id, or as a new one."""
+        """In the place of the one with its id, or as a new one. Raises Invalid when its
+        fader has no range."""
         ensure_writable(self._ledfx)
         known = self._of(mapping.control.key)
-        if known:
-            control = mapping.control.with_range_of(known[0].mapping.control)
-            mapping = mapping.model_copy(update={"control": control})
+        control = mapping.control.with_range_of(
+            known[0].mapping.control if known else None
+        )
+        mapping = mapping.model_copy(update={"control": control})
         self._check_fits(mapping)
         rows = [_with_range_of(row, mapping.control) for row in self._rows]
         for place, row in enumerate(rows):

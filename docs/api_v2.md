@@ -855,7 +855,8 @@ Behaviour worth knowing:
 - The scene, playlist, pad, light or effect of a new `action` must be there. If it is deleted
   later, the mapping stays and does nothing until you give it another. `GET …/osc` says
   of each message what came of it (`outcome`), and in `mappings` what each of its mappings
-  did: `not_now` is one for another effect than the one that runs, and `failed` has a `why`.
+  did. `not_now` is one for another effect than the one that runs, or one that another
+  mapping of the same fader goes before. `failed` has a `why`.
 - An integration that is switched on and can't connect has a `trouble`: a `reason`
   in one sentence for people, `since`, the time it stopped working, and a `code`
   for your program, such as `wrong_login` or `no_answer`. The spec lists the

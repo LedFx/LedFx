@@ -92,6 +92,31 @@ async def test_a_fader_keeps_its_range(v2_client: Client) -> None:
     assert one["control"]["sends_at_top"] == 127
 
 
+async def test_one_end_of_a_range(v2_client: Client) -> None:
+    """The other one is that of the fader, or the usual one."""
+    resp = await v2_client.post(
+        URL, json={**FADER, "control": of_fader(sends_at_bottom=1)}
+    )
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"][:2] == ["body", "control"]
+    first = await created(
+        v2_client, {**FADER, "control": of_fader(sends_at_bottom=2, sends_at_top=100)}
+    )
+    one = f"{URL}/{first['id']}"
+    resp = await v2_client.patch(one, json={"control": of_fader(sends_at_bottom=1)})
+    assert (await resp.json())["control"] == of_fader(
+        sends_at_bottom=1, sends_at_top=100
+    )
+    for refused in (
+        await v2_client.patch(one, json={"control": of_fader(sends_at_top=1)}),
+        await v2_client.post(
+            URL, json={"action": SPEED, "control": of_fader(sends_at_top=1)}
+        ),
+    ):
+        problem = await expect_problem(refused, 422, "validation")
+        assert problem["errors"][0]["loc"][:2] == ["body", "control"]
+
+
 @pytest.mark.parametrize(
     ("action", "field"),
     [

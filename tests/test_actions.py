@@ -417,6 +417,19 @@ def test_what_goes_first(
     assert setting_of(ledfx, BIRD, "count") == before
 
 
+def test_what_is_held_back_still_goes_before_all_lights(ledfx: MagicMock) -> None:
+    start(ledfx, BIRD, "scan")
+    before = setting_of(ledfx, BIRD, "speed")
+    faders = (
+        slider("speed"),
+        slider("count", effect_type="scan"),
+        slider("speed", virtual_id=None, effect_type="scan"),
+    )
+    results = outcomes(move(ledfx, 1.0, *faders))
+    assert results == [Outcome.NOT_NOW, Outcome.DONE, Outcome.NOT_NOW]
+    assert setting_of(ledfx, BIRD, "speed") == before
+
+
 def test_what_goes_first_is_settled_for_each_light(ledfx: MagicMock) -> None:
     start(ledfx, BIRD, "scan")
     start(ledfx, MIRROR, "scan")
