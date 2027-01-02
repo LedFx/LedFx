@@ -262,7 +262,10 @@ and with many lights that costs more than the drawing.
   again after 2 s, then after twice as long each time it is still slow there,
   at most 10 minutes. It may have been slow only because two threads were
   drawing. A light that gets another effect is tried again at once. One that
-  stays too slow for its frame rate is named in a warning.
+  stays too slow for its frame rate is named in a warning. A light that draws only every
+  second frame (`ledfx/effect_builder/pace.py`) is late work sooner, from 80% of the time
+  of one frame on: that lane has pauses, so nothing else would show that the others wait.
+  What it leaves out isn't counted as a quick draw (`LeftOut`).
 - **Nor do several large ones.** Each may take less than 25 ms, and all of them
   together longer than a frame has. When the lights are still behind for half a second
   with two threads, or with one where two don't help or aren't possible, and frames begin

@@ -35,6 +35,7 @@ from ledfx.drawing import (
     Drawing,
     Drawn,
     EndedThread,
+    LeftOut,
     NothingDrawn,
     WhenItHangs,
     _Lane,
@@ -626,6 +627,70 @@ def test_nothing_makes_room_when_that_would_not_help(
     clock.start()
     log.wait_for(lambda: bool(log.times(OVER)))
 
+    assert not any(is_late(thread) for thread in log.threads)
+
+
+def every_second_frame(
+    clock: FakeClock, log: Log, name: str, seconds: float, *, until: float
+) -> Drawn:
+    """A light whose frames take longer than one lasts, so that it leaves every second
+    one out, as an effect that people built does."""
+    drew_last = False
+
+    def draw() -> float | None:
+        nonlocal drew_last
+        if clock() >= until:
+            return None
+        drew_last = not drew_last
+        if not drew_last:
+            return LeftOut(1 / 60)
+        log.note(name)
+        clock.move(seconds)
+        return max(0.001, 1 / 60 - seconds)
+
+    return Drawn(name, draw)
+
+
+@pytest.mark.parametrize("seconds", [0.017, 0.02, 0.035])
+def test_a_light_that_leaves_out_frames_takes_none_from_the_others(
+    clock: FakeClock, faked: Drawing, seconds: float
+) -> None:
+    log = Log(clock)
+    strips = {f"strip {i}": 0.0005 for i in range(6)}
+    for light in lights_of(clock, log, strips, until=8.0):
+        faked.add(light)
+    faked.add(every_second_frame(clock, log, "large", seconds, until=8.0))
+    clock.start()
+    log.wait_for(lambda: bool(log.times(OVER)))
+
+    # It is tried beside the others again at times, for a frame or so.
+    for name in strips:
+        drawn = [when for when in log.times(name) if 1 <= when < 7]
+        assert len(drawn) / 6 > 59, name
+
+
+def test_one_that_leaves_out_no_frame_any_more_is_measured_as_before(
+    clock: FakeClock, faked: Drawing
+) -> None:
+    """A frame of 20 ms may stay when nobody has to wait for it."""
+    log = Log(clock)
+    left_out = 0
+
+    def draw() -> float | None:
+        nonlocal left_out
+        if left_out < 5:
+            left_out += 1
+            return LeftOut(1 / 60)
+        log.note("large")
+        clock.move(0.02)
+        if clock() >= 4:
+            log.note(OVER)
+            return None
+        return 0.001
+
+    faked.add(Drawn("large", draw))
+    clock.start()
+    log.wait_for(lambda: bool(log.times(OVER)))
     assert not any(is_late(thread) for thread in log.threads)
 
 

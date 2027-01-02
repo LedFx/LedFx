@@ -375,6 +375,8 @@ class Effect(BaseRegistry):
     _virtual: "Virtual | None" = None
     # It only runs: the virtual's stored effect is another one, or none.
     runs_unstored: bool = False
+    # Whether the last render only kept the frame before, as each takes too long.
+    left_out_a_frame: bool = False
     # Of PARTS, those for which somebody has said what is to be there, also nothing.
     chosen_places: Collection[str] = ()
 

@@ -143,7 +143,7 @@ class BuiltEffect(AudioReactiveEffect):
         self._reading: frozenset[str] = frozenset()
         # Seconds since the last frame that was drawn.
         self._undrawn_s = 0.0
-        self._skipped_last = False
+        self.left_out_a_frame = False
         self._listener = Listener()
         self._signals = SILENCE
         self._heard_at = float("-inf")
@@ -161,7 +161,7 @@ class BuiltEffect(AudioReactiveEffect):
     def activate(self, channel: Canvas) -> None:
         with self.lock:
             # Its pixels are new, and black: the next frame is one that it draws.
-            self._skipped_last = True
+            self.left_out_a_frame = True
             # And how long it took on another light, or size, says nothing here.
             self._pace = PaceKeeper(self._pace.pace)
         super().activate(channel)
@@ -222,11 +222,6 @@ class BuiltEffect(AudioReactiveEffect):
     def slowest_node(self) -> str | None:
         """What takes the most time, while the effect is slowed down."""
         return self._slowest_node
-
-    @property
-    def left_out_a_frame(self) -> bool:
-        """Whether the last render drew nothing, as at half the rate."""
-        return self._skipped_last
 
     def try_out(self, version: Version, pictures: Pictures | None = None) -> Pace:
         """version.try_out on the light this effect is on, from where it is now, with
@@ -373,10 +368,10 @@ class BuiltEffect(AudioReactiveEffect):
         virtual = self._virtual
         assert virtual is not None  # it draws only while it is on a light
         self._undrawn_s = min(self._undrawn_s + self.passed, LONGEST_STEP_SECONDS)
-        if self._pace.pace.leaves_out_frames and not self._skipped_last:
-            self._skipped_last = True
+        if self._pace.pace.leaves_out_frames and not self.left_out_a_frame:
+            self.left_out_a_frame = True
             return
-        self._skipped_last = False
+        self.left_out_a_frame = False
         began, worked_before = timeit.default_timer(), time.thread_time()
         self._whole_effects.begin_frame()
         self._put(self._next_frame(virtual), _quarter_turns(virtual))

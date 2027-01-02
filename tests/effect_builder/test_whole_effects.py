@@ -14,6 +14,7 @@ from numpy.typing import NDArray
 
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import replace_model
+from ledfx.drawing import LeftOut
 from ledfx.effect_builder.description import (
     Description,
     DescriptionRefused,
@@ -34,6 +35,7 @@ from tests.test_utilities.virtuals_core import cfg, running_core
 Json = dict[str, object]
 
 MATRIX = VirtualId("matrix")
+DRAW_FRAME = Virtual.draw_frame  # before running_core puts one that draws nothing there
 GREEN = (0, 255, 0)
 
 
@@ -374,6 +376,20 @@ def test_however_long_they_take_they_stay_and_the_slowest_is_told(
         clock.now += 1 / 60
         built._render()
     assert not built.too_slow
+
+
+async def test_a_frame_that_is_left_out_does_not_count_as_a_quick_one(
+    core: MagicMock, matrix: Virtual, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = _Clock()
+    monkeypatch.setattr(timeit, "default_timer", clock)
+    built = _run(core, matrix, _shows("plasma2d"))
+    _take_time(monkeypatch, clock, built.whole_effects["a"], 0.03)
+    while built.pace is Pace.FULL:
+        clock.now += 1 / 60
+        assert not isinstance(DRAW_FRAME(matrix), LeftOut)
+    left_out = [isinstance(DRAW_FRAME(matrix), LeftOut) for _ in range(6)]
+    assert left_out in ([True, False] * 3, [False, True] * 3)
 
 
 # ---- saved colors and pictures -----------------------------------------------------

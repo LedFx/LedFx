@@ -21,7 +21,7 @@ import numpy as np
 from typing_extensions import Unpack, override
 
 from ledfx.configuration.fields import VirtualId
-from ledfx.drawing import Drawn
+from ledfx.drawing import Drawn, LeftOut
 from ledfx.effect_builder.description import (
     Description,
     has_palette_id,
@@ -710,7 +710,8 @@ class Drafts:
         if screen.long_frames >= TOO_LONG_FRAMES or effect.too_slow:
             call_on_loop(loop, self._stop_on_screen, draft_id, effect)
             return None
-        return max(0.001, 1 / screen.refresh_rate - took)
+        due_in = max(0.001, 1 / screen.refresh_rate - took)
+        return LeftOut(due_in) if effect.left_out_a_frame else due_in
 
     # ---- its light
 
