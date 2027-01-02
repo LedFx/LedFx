@@ -1,5 +1,5 @@
 """A made-up song, so that an effect which follows the sound moves while no music
-plays."""
+plays. This is what there is to hear in it; made_up_audio.py has its sound."""
 
 import math
 from collections.abc import Mapping
@@ -10,10 +10,10 @@ from ledfx.effect_builder.follow import Signals
 from ledfx.effect_builder.frame import Floats
 from ledfx.effect_builder.sources import SourceName
 
-_BEATS_PER_SECOND = 2.0
-_BEATS_PER_BAR = 4
+BEATS_PER_SECOND = 2.0
+BEATS_PER_BAR = 4
 # One tone for each beat of a bar, as shares of the highest.
-_MELODY = (0.4, 0.55, 0.48, 0.65)
+MELODY = (0.4, 0.55, 0.48, 0.65)
 # Where each tone of the spectrum is, from low to high.
 _TONES = np.linspace(0, 1, 48, dtype=np.float32)
 
@@ -21,11 +21,11 @@ _TONES = np.linspace(0, 1, 48, dtype=np.float32)
 def made_up_sound(now: float) -> Signals:
     """What it sounds like at now, in seconds of any clock. So everything that
     hears it at one moment hears the same."""
-    beats = now * _BEATS_PER_SECOND
+    beats = now * BEATS_PER_SECOND
     kick = _loudness(beats, fades_in_s=0.15)
     snare = _loudness(beats - 1, every=2, fades_in_s=0.1)
     hat = _loudness(beats - 0.5, fades_in_s=0.05)
-    pitch = _MELODY[math.floor(beats) % _BEATS_PER_BAR]
+    pitch = MELODY[math.floor(beats) % BEATS_PER_BAR]
     tone = 0.3 + 0.3 * _loudness(beats, fades_in_s=0.4)
     levels: Mapping[SourceName, float] = {
         "bass": kick,
@@ -35,7 +35,7 @@ def made_up_sound(now: float) -> Signals:
         "volume": max(0.9 * kick, 0.8 * snare, tone),
         "pitch": pitch,
         "beat": beats % 1,
-        "bar": beats % _BEATS_PER_BAR / _BEATS_PER_BAR,
+        "bar": beats % BEATS_PER_BAR / BEATS_PER_BAR,
     }
     hits: Mapping[SourceName, int] = {
         "onset": math.floor(beats * 2),
@@ -50,7 +50,7 @@ def made_up_sound(now: float) -> Signals:
 
 def _loudness(beats: float, *, every: int = 1, fades_in_s: float) -> float:
     """Of a drum that is hit at beat 0 and every so many beats: 1, and then less."""
-    since_hit_s = beats % every / _BEATS_PER_SECOND
+    since_hit_s = beats % every / BEATS_PER_SECOND
     return math.exp(-since_hit_s / fades_in_s)
 
 
