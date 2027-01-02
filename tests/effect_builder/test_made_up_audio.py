@@ -8,7 +8,7 @@ import pytest
 
 from ledfx.effect_builder.made_up_audio import MadeUpAudio
 from ledfx.effect_builder.made_up_sound import made_up_sound
-from ledfx.effects.audio import AudioInputSource
+from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
 from tests.test_utilities.virtuals_core import running_core
 
 START = 1000.0  # a bar begins
@@ -114,6 +114,18 @@ def test_a_block_of_one_source_is_none_for_another(core: MagicMock) -> None:
     one.onset()
     assert not heard.called
     one.play_until(START + BLOCK_S)
+    assert heard.call_count == 1
+
+
+def test_a_result_of_a_block_can_be_read_by_way_of_the_class(
+    audio: MadeUpAudio,
+) -> None:
+    """As effects that choose what to follow may do; the detector hears it once."""
+    audio.play_until(START)
+    heard = MagicMock(wraps=audio._onset)
+    audio._onset = heard
+    audio.play_until(START + BLOCK_S)
+    assert AudioAnalysisSource.onset(audio) == audio.onset()
     assert heard.call_count == 1
 
 

@@ -2471,6 +2471,10 @@ class once_a_block(Generic[_Source, _Result]):
         self.__doc__ = work.__doc__
         self._name = work.__name__
 
+    def __call__(self, source: _Source) -> _Result:
+        """As any method can be called: AudioAnalysisSource.onset(source)."""
+        return getattr(source, self._name)()
+
     @overload
     def __get__(self, source: None, owner: type[_Source]) -> Self: ...
     @overload
