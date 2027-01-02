@@ -33,6 +33,7 @@ from typing import (
     get_args,
     get_origin,
 )
+from weakref import WeakKeyDictionary
 
 from annotated_types import Ge, Le, MaxLen, MinLen
 from pydantic import (
@@ -386,6 +387,12 @@ def registered_variant(
     return variant
 
 
+# Weak: a saved effect gets a new model with each change.
+_SAVED_VARIANTS: WeakKeyDictionary[type[BaseModel], type[BaseModel]] = (
+    WeakKeyDictionary()
+)
+
+
 def effect_variant(
     type_id: str, effects: "EffectRegistry", *, at: tuple[str | int, ...] = ("body",)
 ) -> type[BaseModel]:
@@ -393,8 +400,12 @@ def effect_variant(
     saved = effects.saved_type(type_id)
     if saved is None:
         return registered_variant("effect", type_id, at=at)
-    # Not kept: a saved effect can change at any time.
-    return strict_variant(saved.config_model(), f"EffectConfig_{type_id}")
+    model = saved.config_model()
+    variant = _SAVED_VARIANTS.get(model)
+    if variant is None:
+        variant = strict_variant(model, f"EffectConfig_{type_id}")
+        _SAVED_VARIANTS[model] = variant
+    return variant
 
 
 def _subscript(form: object, key: object) -> TypeForm[object]:
