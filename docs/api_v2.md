@@ -1220,12 +1220,15 @@ LedFx   {"type": "ok", "id": 1, "fps": null}
   `removed`. `"id": null` means all of them, or a resource that exists once. For a
   `preset` the id is the effect type, and for a `schema` it is `effect/` and the id of a
   saved effect.
+- **What changes all the time** has a notice four times a second at most, such as a light
+  while somebody moves a slider. The last one always comes.
 - **Some notices follow from others:** a scene has one too when it becomes `active` or no
   longer is, a preset when a light begins or ceases to show it, a device when its
   `virtual_ids` or `active_virtual_ids` change or its hub's `trouble` does, a hub when
   what LedFx knows of it changes, a set of pads when its `pad_not_shown_on` changes, and an
   integration when a `lit_by_ledfx` in its `devices` does. LedFx looks for these at most
-  four times a second, so they come up to a quarter of a second after the virtual's.
+  four times a second, and may have sent one just before, so they come up to half a second
+  after the virtual's.
 - **Some changes have no notice:** what a scene or a virtual shows of a preset, which
   follows that preset, and the time left of a playlist's scene.
 - **To miss nothing,** subscribe, wait for the `ok`, then read over REST. After

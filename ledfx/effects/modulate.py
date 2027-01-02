@@ -2,6 +2,7 @@ import logging
 from typing import Annotated, Literal
 
 import numpy as np
+from numpy.typing import NDArray
 from pydantic import Field
 
 from ledfx.configuration.fields import CoercedFloat, InForms
@@ -10,6 +11,17 @@ from ledfx.effects import Effect
 
 _LOGGER = logging.getLogger(__name__)
 _rate = 60
+
+
+def _one_breath() -> NDArray[np.float64]:
+    """How much of the light is lit, 60 times a second for 9 seconds."""
+    cycle = np.linspace(0, 9, 9 * _rate)
+    cycle[: 3 * _rate] = 0.4 * np.sin(cycle[: 3 * _rate] - (np.pi / 2)) + 0.6
+    cycle[3 * _rate :] = np.exp(3 - cycle[3 * _rate :]) + 0.2
+    return cycle
+
+
+_BREATH_CYCLE = _one_breath()
 
 
 @Effect.no_registration
@@ -52,18 +64,6 @@ class ModulateEffect(Effect):
 
     _counter = 0.0
 
-    def config_updated(self, config):
-        super().config_updated(config)
-
-        # temporal array for breathing cycle
-        self._breath_cycle = np.linspace(0, 9, 9 * _rate)
-        self._breath_cycle[: 3 * _rate] = (
-            0.4 * np.sin(self._breath_cycle[: 3 * _rate] - (np.pi / 2)) + 0.6
-        )
-        self._breath_cycle[3 * _rate :] = (
-            np.exp(3 - self._breath_cycle[3 * _rate :]) + 0.2
-        )
-
     def modulate(self, pixels):
         """
         Call this function from the effect
@@ -87,7 +87,7 @@ class ModulateEffect(Effect):
             self._counter %= 9 * _rate - 1
 
             pixels[
-                int(self._breath_cycle[int(self._counter)] * self.pixel_count) :,
+                int(_BREATH_CYCLE[int(self._counter)] * self.pixel_count) :,
                 :,
             ] = 0
             return pixels

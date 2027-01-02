@@ -10,6 +10,7 @@ from unittest.mock import MagicMock
 import pytest
 from PIL import Image as PilImage
 
+from ledfx.api.v2.models.plugins import effect_variant
 from ledfx.api.v2.routes import effects
 from ledfx.configuration.models import EffectDefinition
 from ledfx.effect_builder.node_types import NODE_TYPES
@@ -385,6 +386,19 @@ async def test_it_is_in_the_list_of_effects_with_its_dials(v2_client: Client) ->
     one = await v2_client.get(f"{SCHEMAS}/{saved['id']}")
     assert await one.json() == schema
     await expect_problem(await v2_client.get(f"{SCHEMAS}/{GONE}"), 404, "not-found")
+
+
+async def test_its_settings_are_worked_out_once_for_each_change(
+    v2_client: Client, v2_ledfx: MagicMock
+) -> None:
+    """Each step of a slider checks its value against them."""
+    effect_id = (await _save(v2_client, definition=_waves(0.2, "width")))["id"]
+    before = effect_variant(effect_id, v2_ledfx.effects)
+    assert effect_variant(effect_id, v2_ledfx.effects) is before
+    changed: Json = {"name": "Mine", "definition": _waves(0.3)}
+    assert (await v2_client.put(f"{PATH}/{effect_id}", json=changed)).status == 200
+    now = effect_variant(effect_id, v2_ledfx.effects)
+    assert before.model_fields.keys() - now.model_fields.keys() == {"width"}
 
 
 async def test_what_it_was_before_a_change_does_not_stay_in_memory(

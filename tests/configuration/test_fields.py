@@ -215,6 +215,15 @@ def test_a_short_hex_color_doubles_each_digit(short: str) -> None:
     assert get_color_at_position(gradient, 1.0) == "#ffffff"
 
 
+def test_validate_gradient_takes_only_a_string() -> None:
+    from ledfx.color import validate_gradient
+
+    assert validate_gradient("red") == "red"
+    for bad in ([1, 2, 3], (1, 2, 3), None):
+        with refused_with(BadValue, "gradient_not_valid"):
+            validate_gradient(cast("str", bad))
+
+
 def test_validate_color_takes_only_a_string() -> None:
     from ledfx.color import coerce_color, validate_color
 

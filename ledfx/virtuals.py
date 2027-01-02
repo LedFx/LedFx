@@ -262,10 +262,10 @@ def restarts_effect(effect: Effect, patch: PluginConfig) -> bool:
     such as the color step, is no color."""
     if effect.CHANGES_COLORS_ITSELF:
         return False
-    return bool(getattr(effect.config, "color_blend", True)) and any(
+    return any(
         "color" in key and not isinstance(value, (bool, int, float))
         for key, value in patch.as_dict().items()
-    )
+    ) and bool(getattr(effect.config, "color_blend", True))
 
 
 def stale_stored(err: ValidationError) -> Conflict:
@@ -2525,7 +2525,7 @@ class Virtual:
             if before is None or before.type != effect.type:
                 before = entry.effects.get(effect.type)
             entry.effect = self._to_store(effect, before)
-            entry.effects[effect.type] = entry.effect.model_copy(deep=True)
+            entry.effects[effect.type] = self._to_store(effect, before)
             entry.last_effect = effect.type
             effect.runs_unstored = False
             self._ledfx.config_store.request_save()
@@ -5625,7 +5625,7 @@ class VirtualManager:
             if saved is not None:
                 changes["gradient"] = saved.id
         result = _apply_to_running_effects(
-            self.values(),
+            self._ledfx.drawing.in_turns(self.values()),
             changes,
             self._change_settings,
             target_ids=virtual_ids,
