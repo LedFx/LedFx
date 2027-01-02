@@ -19079,6 +19079,14 @@
             "title": "Invert the mask",
             "type": "boolean"
           },
+          "mask_cutoff": {
+            "description": "At 100%, the layer fades with the brightness of the mask. Below that, each spot either shows or doesn't, and the lower you set it, the brighter the mask has to be",
+            "maximum": 1,
+            "minimum": 0.01,
+            "title": "Cut-off of the mask",
+            "type": "number",
+            "x-ledfx-varies": "never"
+          },
           "mode": {
             "description": "How it mixes with what is below",
             "enum": [
@@ -19140,6 +19148,14 @@
             "description": "Shows where the mask is dark",
             "title": "Invert the mask",
             "type": "boolean"
+          },
+          "mask_cutoff": {
+            "description": "At 100%, the layer fades with the brightness of the mask. Below that, each spot either shows or doesn't, and the lower you set it, the brighter the mask has to be",
+            "maximum": 1,
+            "minimum": 0.01,
+            "title": "Cut-off of the mask",
+            "type": "number",
+            "x-ledfx-varies": "never"
           },
           "mode": {
             "description": "How it mixes with what is below",

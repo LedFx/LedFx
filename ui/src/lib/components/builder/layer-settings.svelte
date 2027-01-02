@@ -49,7 +49,12 @@
 
 	const mask = $derived(masks.find(({ id }) => id === layer.mask?.type));
 	const fields = $derived(type ? parseFields(type.schema) : []);
-	const mixFields = $derived(parseFields(mixing.schema, { hidden: ['hidden', 'invert_mask'] }));
+	const mixFields = $derived(
+		parseFields(mixing.schema, { hidden: ['hidden', 'invert_mask', 'mask_cutoff'] })
+	);
+	const cutoffFields = $derived(
+		parseFields(mixing.schema).filter(({ key }) => key === 'mask_cutoff')
+	);
 	const maskFields = $derived(mask ? parseFields(mask.schema) : []);
 	const mixValues = $derived(mixOf(layer));
 
@@ -121,6 +126,14 @@
 				/>
 			</div>
 			<ErrorText id="{uid}-invert-error" message={invertError} />
+			<LayerForm
+				{...shared}
+				fields={cutoffFields}
+				values={mixValues}
+				errors={errorsOf('layer')}
+				onchange={(field, value) => onset('layer', field, value)}
+				onstop={(field) => onstop('layer', field)}
+			/>
 		{/if}
 		{#if mask}
 			<div class="border-l pl-3">

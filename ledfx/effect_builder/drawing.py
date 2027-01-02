@@ -683,8 +683,16 @@ class LayerDrawer(Drawer):
         mask = images.get("mask")
         if mask is not None:
             shown = mask.strength
+            if params.mask_cutoff < 1:
+                shown = _cut_off(shown, params.mask_cutoff)
             strength = strength * (_ONE - shown if params.invert_mask else shown)
         return _laid_over(below, images["image"], cast(Numbers, strength), params.mode)
+
+
+def _cut_off(strength: Numbers, cutoff: float) -> Numbers:
+    """Fully on or off. It counts in the 255 steps of the lights, as a Blender does."""
+    darkest_step = int(255 * (1 - cutoff))
+    return (strength * 255 > darkest_step + 0.5).astype(np.float32)
 
 
 def _laid_over(

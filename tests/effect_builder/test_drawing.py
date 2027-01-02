@@ -465,6 +465,26 @@ def test_a_mask_counts_by_its_brightest_channel() -> None:
     np.testing.assert_allclose(_layer(images, invert_mask=True).color, 0.75)
 
 
+@pytest.mark.parametrize(
+    ("settings", "shown"),
+    [
+        ({"mask_cutoff": 1}, [0, 0.2, 0.6, 1]),
+        ({"mask_cutoff": 0.99}, [0, 1, 1, 1]),
+        ({"mask_cutoff": 0.5}, [0, 0, 1, 1]),
+        ({"mask_cutoff": 0.01}, [0, 0, 0, 1]),
+        ({"mask_cutoff": 0.5, "invert_mask": True}, [1, 1, 0, 0]),
+    ],
+)
+def test_below_its_cut_off_a_mask_is_dark_and_above_it_bright(
+    settings: dict[str, object], shown: list[float]
+) -> None:
+    white = Image(np.ones((1, 1, 3), np.float32))
+    brightness = np.array([[0, 0.2, 0.6, 1]], np.float32)
+    mask = Image(np.repeat(brightness[..., None], 3, axis=2))
+    image = _layer({"image": white, "mask": mask}, **settings)
+    np.testing.assert_allclose(image.color[0, :, 0], shown)
+
+
 def test_the_lowest_layer_shows_as_it_is_in_every_mode() -> None:
     for mode in ("normal", "add", "screen", "lighten", "multiply"):
         image = _layer({"image": _ABOVE}, mode=mode)

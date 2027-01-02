@@ -88,10 +88,11 @@ export function followSentence(
 }
 
 /** The settings of how a layer mixes, by the names of the layer node's schema. */
-export const mixOf = ({ mode, opacity, invertMask, hidden }: Layer) => ({
+export const mixOf = ({ mode, opacity, invertMask, maskCutoff, hidden }: Layer) => ({
 	mode: mode ?? LAYER_DEFAULTS.mode,
 	opacity: opacity ?? LAYER_DEFAULTS.opacity,
 	invert_mask: invertMask ?? LAYER_DEFAULTS.invertMask,
+	mask_cutoff: maskCutoff ?? LAYER_DEFAULTS.maskCutoff,
 	hidden: hidden ?? LAYER_DEFAULTS.hidden
 });
 

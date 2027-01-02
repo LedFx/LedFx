@@ -85,6 +85,8 @@ back to its own effect.
   hide one to see what it does.
 - **Follow**, beside a setting, lets it move with the music. Choose what it follows, such as
   the kick, how far it goes and how quickly.
+- **Mask**, under **How it mixes**, shows a layer only where something else is bright, such as inside
+  a shape or a text. For hard edges instead of soft ones, lower the **Cut-off of the mask**.
 - **Test beat** plays a beat that only this effect hears, so that you can see what follows
   the sound while no music is playing.
 - **Choose settings to show…** picks which settings appear on every light that runs the effect,
