@@ -56,6 +56,7 @@ from ledfx.translations import (
     of_ledfx,
 )
 from tests.catalogue import COMMAND, committed, update, without_outdated
+from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.logged import logged
 from tests.test_utilities.sentence_scan import keyed_sentences, sources
 
@@ -511,6 +512,35 @@ def test_a_label_that_a_person_gave_a_dial_stays(
         if dial.get("label"):
             assert said[dial["id"]]["title"] == dial["label"]
     assert said["brightness"]["title"].startswith("[")
+
+
+def test_a_dial_inside_an_effect_has_the_words_of_that_effect(
+    made_up: MakeLanguage,
+) -> None:
+    """In the language, as where the effect runs by itself."""
+    effects = EffectRegistry(fake_ledfx())
+    shown = {"type": "plasma2d", "config": {}}
+    of = {"node": "a", "param": "effect"}
+    definition = {
+        "version": 1,
+        "nodes": [{"id": "a", "type": "effect", "params": {"effect": shown}}],
+        "output": "a",
+        "dials": [
+            {"id": "mine", **of, "setting": "twist", "label": "Blur"},
+            {"id": "theirs", **of, "setting": "frequency_range"},
+        ],
+    }
+    saved_type = new_saved_type("eff_0000000001")
+    become(saved_type, "Mine", read_description(definition, effects.settings_of_layer))
+    say = _bracketed(made_up)
+    saved = with_texts(EffectSchema.of_saved("eff_0000000001", saved_type), say)
+    plasma = EffectSchema.of("plasma2d", effects.get_class("plasma2d"))
+    alone = with_texts(plasma, say)
+    said, expected = saved.json_schema["properties"], alone.json_schema["properties"]
+    assert said["theirs"] == expected["frequency_range"]
+    assert said["theirs"]["title"].startswith("[")
+    assert said["mine"]["title"] == "Blur"
+    assert said["mine"]["description"] == expected["twist"]["description"]
 
 
 @pytest.mark.parametrize("recipe", RECIPES, ids=lambda recipe: recipe.id)

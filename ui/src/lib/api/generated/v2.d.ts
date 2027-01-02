@@ -8099,6 +8099,11 @@ export interface components {
             param: string;
             /** Part */
             part?: ("from" | "to") | null;
+            /**
+             * Setting
+             * @description Of a node that shows an effect of LedFx, whose param is effect: which setting of that effect
+             */
+            setting?: string | null;
         };
         /** Discriminator */
         Discriminator: {

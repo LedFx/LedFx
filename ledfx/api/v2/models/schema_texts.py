@@ -81,8 +81,8 @@ def _form_with_texts(
 
 
 def _dial(node: object, words: DialWords, say: Say) -> object:
-    """It has the texts of the node's setting, but for the label that a person gave."""
-    said = _setting(words.param, node, (f"node_{words.node_type}",), say)
+    """It has the texts of its setting, but for the label that a person gave."""
+    said = _setting(words.setting, node, (words.of_type,), say)
     if words.has_label and isinstance(said, dict) and isinstance(node, Mapping):
         said["title"] = node["title"]
     return said

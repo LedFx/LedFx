@@ -79,7 +79,12 @@ from ledfx.configuration.schema import (
 )
 from ledfx.devices import SETTINGS_IN_ORDER, Device
 from ledfx.effect_builder.saved_type import SavedEffect
-from ledfx.effects import Effect, EffectRegistry, is_usable_as_layer
+from ledfx.effects import (
+    Effect,
+    EffectRegistry,
+    hidden_settings,
+    is_usable_as_layer,
+)
 from ledfx.errors import NotFound
 from ledfx.hubs import HUB_KINDS
 from ledfx.integrations import Integration
@@ -96,8 +101,6 @@ SchemaKind = Literal[
     PluginKind, "effect_part", "hub", "audio_server", "now_playing", "config"
 ]
 
-# An effect stores in "advanced" whether the UI showed its advanced settings.
-_UI_STATE_KEYS = ("advanced",)
 
 _Scalar = bool | int | float | str | None
 # A list holds no list directly: no default needs it, and a type that is a list of
@@ -324,11 +327,12 @@ def _core_schema() -> ObjectSchema:
 
 @dataclass(frozen=True)
 class DialWords:
-    """Where the words of a saved effect's dial come from: the setting of a node, and
-    for the title a person, who may have given it a label."""
+    """Where the words of a saved effect's dial come from: the setting of a node or of
+    the effect that it shows, and for the title a person, who may have given it a
+    label."""
 
-    node_type: str
-    param: str
+    of_type: str  # "node_waves", "effect_smoke2d"
+    setting: str
     has_label: bool
 
 
@@ -506,16 +510,22 @@ class EffectSchema(_SettingsSchema):
 
     @classmethod
     def of_saved(cls, type_id: str, effect: type[SavedEffect]) -> "EffectSchema":
-        exported = export_changing_schema(effect.config_model())
+        nodes = {node.id: node for node in effect.DESCRIPTION.nodes}
+        dials: dict[str, DialWords] = {}
+        of_extension: set[str] = set()
+        for dial in effect.DESCRIPTION.dials:
+            node, has_label = nodes[dial.node], bool(dial.label)
+            of_type, setting = f"node_{node.type}", dial.param
+            if node.effect is not None and dial.setting is not None:
+                of_type, setting = f"effect_{node.effect.type}", dial.setting
+                if not _is_ledfx(_declares(setting, type(node.effect.settings))):
+                    of_extension.add(dial.id)
+            dials[dial.id] = DialWords(of_type, setting, has_label=has_label)
+        own_names = {dial: words.setting for dial, words in dials.items()}
+        exported = export_changing_schema(effect.config_model(), own_names)
         schema = _OBJECT_SCHEMA.validate_python(exported)
-        node_types = {node.id: node.type for node in effect.DESCRIPTION.nodes}
-        dials = {
-            dial.id: DialWords(
-                node_types[dial.node], dial.param, has_label=bool(dial.label)
-            )
-            for dial in effect.DESCRIPTION.dials
-        }
-        return cls._with(type_id, effect, schema).from_origin(Origin(dials=dials))
+        origin = Origin(dials=dials, of_extension=frozenset(of_extension))
+        return cls._with(type_id, effect, schema).from_origin(origin)
 
     @classmethod
     def _with(
@@ -536,14 +546,9 @@ class EffectSchema(_SettingsSchema):
             usable_as_layer=is_usable_as_layer(effect)
             and not issubclass(effect, SavedEffect),
             advanced=[*effect.ADVANCED_KEYS, *_advanced(effect.config_model())],
-            hidden=_hidden_in(effect),
+            hidden=hidden_settings(effect),
             schema=schema,
         )
-
-
-def _hidden_in(effect: type[Effect]) -> list[str]:
-    names = (*(effect.HIDDEN_KEYS or ()), *_hidden(effect.config_model()))
-    return list(dict.fromkeys((*names, *_UI_STATE_KEYS)))
 
 
 class EffectPartSchema(_SettingsSchema):
@@ -569,7 +574,7 @@ class EffectPartSchema(_SettingsSchema):
             summary=effect.SUMMARY,
             search_words=list(effect.SEARCH_WORDS),
             advanced=_advanced(model),
-            hidden=_hidden_in(effect),
+            hidden=hidden_settings(effect),
             schema=_schema_of_settings("effect", type_id, model),
         ).from_origin(Origin.of(effect, model))
 
