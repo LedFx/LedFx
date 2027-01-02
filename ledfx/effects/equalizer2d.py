@@ -16,7 +16,7 @@ from ledfx.configuration.fields import (
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
-from ledfx.effects.math import volume_of_parts
+from ledfx.effects.math import ExpFilter, volume_of_parts
 from ledfx.effects.settings import BarCount, ShowsLoudest
 from ledfx.effects.twod import Twod
 
@@ -140,12 +140,16 @@ class Equalizer2d(Twod, GradientEffect):
 
     config = TypedConfig(Config)
 
+    impulse = 0.0
+    peaks_filter = ExpFilter()
+
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
 
     def on_activate(self, pixel_count):
         self.r = np.zeros(pixel_count)
         self.spin_value = 0.0
+        self.peaks_filter = ExpFilter()
 
     def config_updated(self, config):
         super().config_updated(config)
@@ -197,15 +201,17 @@ class Equalizer2d(Twod, GradientEffect):
             start = int((self.r_width / float(self.bands)) * i)
             end = max(start, int(((self.r_width / float(self.bands)) * (i + 1)) - 1))
             self.bandsx.append([start, end])
+        peaks = self.peaks_filter.value
         self.peaks_filter = self.create_filter(
             alpha_decay=self.peak_decay, alpha_rise=0.99
         )
+        if peaks is not None and len(peaks) == self.bands + 1:  # as many as before
+            self.peaks_filter.value = peaks
         self.peak_size = int(self.peak_per * self.r_height / 100)
         self.half_height = self.r_height // 2
 
         if self.ring:
             self.calc_ring_segments(0)
-            self.impulse = 0.0
             self._ring_dist = self._calc_ring_dist()
 
     def audio_data_updated(self, data):

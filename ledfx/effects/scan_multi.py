@@ -10,6 +10,7 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Mirror
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.math import ExpFilter
 from ledfx.effects.scan_eye import move_eye
 from ledfx.effects.settings import (
     BassColor,
@@ -39,6 +40,7 @@ class Power(IntEnum):
 class Scan:
     def __init__(self, power_func):
         self.scan_pos = 0.0
+        self._p_filter = ExpFilter()
         self.returning = False
         self.bar: float = 0
         self.power_func = power_func
@@ -162,6 +164,7 @@ class ScanMultiAudioEffect(AudioReactiveEffect, GradientEffect):
 
     def on_activate(self, pixel_count):
         self.last_time = self.now
+        self._set_colors()
 
     def config_updated(self, config):
         super().config_updated(config)
@@ -170,10 +173,14 @@ class ScanMultiAudioEffect(AudioReactiveEffect, GradientEffect):
         self.scans[Power.HIGH].set_color_scan_cache(self.config.color_high)
 
         for scan in self.scans:
-            scan._p_filter = self.create_filter(
+            new = self.create_filter(
                 alpha_decay=self.config.decay,
                 alpha_rise=self.config.attack,
             )
+            new.value = scan._p_filter.value
+            scan._p_filter = new
+        if self._virtual is not None:  # else on_activate does, with the pixel count
+            self._set_colors()
 
         if graph_dump:
             for scan in self.scans:
@@ -202,7 +209,10 @@ class ScanMultiAudioEffect(AudioReactiveEffect, GradientEffect):
                 scan.graph.append_by_key("p_out", scan.power)
 
             scan.bar = scan.power * self.config.multiplier
+        self._set_colors()
 
+    def _set_colors(self) -> None:
+        for scan in self.scans:
             if self.config.use_grad:
                 gradient_pos = (scan.scan_pos / self.pixel_count) % 1
                 scan.color_scan = self.get_gradient_color(gradient_pos)

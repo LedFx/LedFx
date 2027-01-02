@@ -74,6 +74,8 @@ class Waterfall(Twod, GradientEffect):
 
     config = TypedConfig(Config)
 
+    drop_remainder = 0.0
+
     def __init__(self, ledfx, config):
         """
         Initialize the Waterfall effect.
@@ -142,7 +144,6 @@ class Waterfall(Twod, GradientEffect):
 
         if self.center:
             self.drop_tick = self.drop_tick * 2
-        self.drop_remainder = 0.0
 
         # generate a grey scale fade mask based on fade_out
         self.fade_mask = None

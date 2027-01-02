@@ -96,6 +96,7 @@ class ScanAudioEffect(AudioReactiveEffect, GradientEffect, ModulateEffect):
         self.bar = 0
         self.set_values()
         self.power = 0
+        self.color_scan = self.color_scan_cache
 
     def config_updated(self, config):
         super().config_updated(config)
@@ -106,12 +107,12 @@ class ScanAudioEffect(AudioReactiveEffect, GradientEffect, ModulateEffect):
         self.color_scan_cache = np.array(
             parse_color(self.config.color_scan), dtype=float
         )
-        self.color_scan = self.color_scan_cache
-        if self._virtual is not None:  # else on_activate does, with the pixel count
-            self.set_values()
         self.color_intensity = self.config.color_intensity
         self.use_grad = self.config.use_grad
         self.multiplier = self.config.multiplier
+        if self._virtual is not None:  # else on_activate does, with the pixel count
+            self.set_values()
+            self.set_color()
 
     def set_values(self):
         self.block = self.pixel_count / self.config.count
@@ -139,6 +140,9 @@ class ScanAudioEffect(AudioReactiveEffect, GradientEffect, ModulateEffect):
         self.power = getattr(data, self.power_func)() * 2
         self.bar = self.power * self.multiplier
 
+        self.set_color()
+
+    def set_color(self) -> None:
         if self.use_grad:
             gradient_pos = (self.scan_pos / self.pixel_count) % 1
             self.color_scan = self.get_gradient_color(gradient_pos)

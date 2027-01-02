@@ -2723,16 +2723,6 @@
     {
       "path": "ledfx/effects/fade.py",
       "name": "missing-override-decorator",
-      "concise_description": "Class member `FadeEffect.config_updated` overrides a member in a parent class but is missing an `@override` decorator"
-    },
-    {
-      "path": "ledfx/effects/fade.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`config_updated` is missing an annotation for parameter `config`"
-    },
-    {
-      "path": "ledfx/effects/fade.py",
-      "name": "missing-override-decorator",
       "concise_description": "Class member `FadeEffect.on_activate` overrides a member in a parent class but is missing an `@override` decorator"
     },
     {
@@ -4237,16 +4227,6 @@
     },
     {
       "path": "ledfx/effects/pitch_spectrum.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `PitchSpectrumAudioEffect.config_updated` overrides a member in a parent class but is missing an `@override` decorator"
-    },
-    {
-      "path": "ledfx/effects/pitch_spectrum.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`config_updated` is missing an annotation for parameter `config`"
-    },
-    {
-      "path": "ledfx/effects/pitch_spectrum.py",
       "name": "implicit-any-attribute",
       "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation."
     },
@@ -4837,11 +4817,6 @@
     },
     {
       "path": "ledfx/effects/scan_multi.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `Scan` has no attribute `_p_filter`"
-    },
-    {
-      "path": "ledfx/effects/scan_multi.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `ScanMultiAudioEffect.audio_data_updated` overrides a member in a parent class but is missing an `@override` decorator"
     },
@@ -4849,11 +4824,6 @@
       "path": "ledfx/effects/scan_multi.py",
       "name": "implicit-any-parameter",
       "concise_description": "`audio_data_updated` is missing an annotation for parameter `data`"
-    },
-    {
-      "path": "ledfx/effects/scan_multi.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `Scan` has no attribute `_p_filter`"
     },
     {
       "path": "ledfx/effects/scan_multi.py",

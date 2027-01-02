@@ -120,6 +120,11 @@ class DigitalRain2d(Twod, GradientEffect):
 
     config = TypedConfig(Config)
 
+    last_added = 0.0
+    lows_impulse = 0.0
+    mids_impulse = 0.0
+    high_impulse = 0.0
+
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
         self.bar = 0
@@ -131,7 +136,6 @@ class DigitalRain2d(Twod, GradientEffect):
         super().config_updated(config)
         # copy over your configs here into variables
         self.add_speed = self.config.add_speed
-        self.last_added = 0.0
         self.width = self.config.width
         self.run_seconds = self.config.run_seconds
         self.tail = self.config.tail / 100.0
@@ -148,10 +152,6 @@ class DigitalRain2d(Twod, GradientEffect):
         self.high_impulse_filter = self.create_filter(
             alpha_decay=self.config.impulse_decay, alpha_rise=0.99
         )
-
-        self.lows_impulse = 0
-        self.mids_impulse = 0
-        self.high_impulse = 0
 
     def do_once(self):
         super().do_once()

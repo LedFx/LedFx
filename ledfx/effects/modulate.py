@@ -50,9 +50,10 @@ class ModulateEffect(Effect):
 
     config = TypedConfig(Config)
 
+    _counter = 0.0
+
     def config_updated(self, config):
         super().config_updated(config)
-        self._counter: float = 0
 
         # temporal array for breathing cycle
         self._breath_cycle = np.linspace(0, 9, 9 * _rate)

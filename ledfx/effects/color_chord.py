@@ -88,13 +88,6 @@ class ColorChord(AudioReactiveEffect):
         self.notes: HeldNotes | None = None
 
     @override
-    def config_updated(self, config: object) -> None:
-        super().config_updated(config)
-        self.order = []
-        self.level = 0.0
-        self.total_level = 0.0
-
-    @override
     def audio_data_updated(self, data: AudioAnalysisSource) -> None:
         self.notes = data.held_notes()
 
