@@ -158,7 +158,7 @@ function paramAt(
 	node: string,
 	{ param, setting }: Pick<Dial, 'param' | 'setting'>
 ): Param | undefined {
-	if (setting !== undefined) return effectAt(layer, node)?.config?.[setting] as Param | undefined;
+	if (setting) return effectAt(layer, node)?.config?.[setting] as Param | undefined;
 	if (node === layer.key) return layer.params[param];
 	if (node === layer.mask?.key) return layer.mask.params[param];
 	return param === 'opacity' ? layer.opacity : undefined;
@@ -167,7 +167,7 @@ function paramAt(
 /** A follow opens at its ends, a formula not at all. */
 function fits(value: Param, end: Dial['end']): boolean {
 	if (isFormula(value)) return false;
-	return isFollow(value) === (end !== undefined);
+	return isFollow(value) === !!end;
 }
 
 /** Without the dials that a change of a layer has left with nothing to open. */
@@ -179,7 +179,7 @@ function dialsAfter(dials: Look['dials'], before: Layer, after: Layer | undefine
 		if (!had.includes(node)) return true;
 		if (!after || !has.includes(node)) return false;
 		// Another effect has other settings.
-		if (setting !== undefined) return effectAt(after, node)?.type === effectAt(before, node)?.type;
+		if (setting) return effectAt(after, node)?.type === effectAt(before, node)?.type;
 		const value = paramAt(after, node, dial);
 		if (value === paramAt(before, node, dial)) return true;
 		return value !== undefined && fits(value, end);
@@ -414,7 +414,7 @@ function nodeFor(layer: Layer, { part }: Place): string | undefined {
 }
 
 function dialAt(look: Look, place: Place, end?: Dial['end']): Dial | undefined {
-	return dialsOf(look, place).find((dial) => dial.end === end);
+	return dialsOf(look, place).find((dial) => (dial.end ?? undefined) === end);
 }
 
 /** Those of a setting: none, one, or one for each end of a follow. */
@@ -422,7 +422,10 @@ function dialsOf(look: Look, place: Place): readonly Dial[] {
 	const layer = layerOf(look, place.key);
 	const node = layer && nodeFor(layer, place);
 	return look.dials.filter(
-		(dial) => dial.node === node && dial.param === place.name && dial.setting === place.setting
+		(dial) =>
+			dial.node === node &&
+			dial.param === place.name &&
+			(dial.setting ?? undefined) === place.setting
 	);
 }
 
@@ -443,11 +446,14 @@ export function openDial(look: Look, place: Place, saved?: Look): Look {
 	const { setting } = place;
 	const value = paramAt(layer, node, { param: place.name, setting });
 	const follows = value !== undefined && isFollow(value);
-	const before = (saved?.dials ?? []).filter(
+	const wasIn = saved && layerOf(saved, place.key);
+	const isOfAnother =
+		!!setting && wasIn && effectAt(wasIn, node)?.type !== effectAt(layer, node)?.type;
+	const before = (isOfAnother ? [] : (saved?.dials ?? [])).filter(
 		(dial) =>
 			dial.node === node && // another mask has another one
 			dial.param === place.name &&
-			dial.setting === setting &&
+			(dial.setting ?? undefined) === setting &&
 			!!dial.end === follows &&
 			!look.dials.some(({ id }) => id === dial.id)
 	);
@@ -498,7 +504,7 @@ export function closeDial(look: Look, place: Place): Look {
 
 /** Where a dial's setting is. undefined: the look has no such node. */
 export function placeOfDial({ layers }: Look, { node, param, setting }: Dial): Place | undefined {
-	const inside = { name: param, ...(setting !== undefined && { setting }) };
+	const inside = { name: param, ...(setting && { setting }) };
 	for (const { key, node: mixing, mask } of layers) {
 		if (node === key) return { key, part: 'params', ...inside };
 		if (node === mask?.key) return { key, part: 'mask', ...inside };

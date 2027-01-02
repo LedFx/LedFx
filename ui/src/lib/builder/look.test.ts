@@ -300,6 +300,10 @@ test('a setting inside an effect is opened by its own name, and goes with that e
 	expect(setEffect(opened, layer.key, 'params', preset).dials).toBe(opened.dials);
 	const other = setEffect(opened, layer.key, 'params', { type: 'noise2d' });
 	expect(other.dials).toEqual([second]);
+	// Back as it was for that effect only: lights keep their values by its id.
+	expect(openDial(other, blur, opened).dials).not.toContainEqual(first);
+	const back = setEffect(other, layer.key, 'params', smoke);
+	expect(openDial(back, blur, opened).dials).toContainEqual(first);
 	expect(closeDial(opened, blur).dials).toEqual([second]);
 });
 

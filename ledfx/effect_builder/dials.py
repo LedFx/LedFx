@@ -121,6 +121,7 @@ def _field_of_effect(
     param = type(settings).model_fields[setting]
     own = copy.copy(param)
     own.default = getattr(settings, setting)
+    own.default_factory = None
     own.metadata = [
         replace(data, default=None, advanced=False, hidden=False, leads=False)
         if isinstance(data, InForms)
