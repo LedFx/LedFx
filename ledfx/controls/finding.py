@@ -223,9 +223,11 @@ class ControlFinder:
             is_recent = moves.went_far_since(now - _RECENT)
             is_new = moves.last_began_since(self._since)
             lately = moves.went_far_since(now - _RUNS)
-            is_busy = (lately & (by_itself | (times >= _ENOUGH_TIMES))).any()
-            # Somebody let go of those, and uses the one that they want.
-            let_go = ~is_new & (is_known and not is_busy)
+            # Somebody let go of it, and uses the one that they want. More than one may be
+            # a chase.
+            before = lately & ~is_new
+            is_one = is_known and np.count_nonzero(before) == 1
+            let_go = before & (is_one and not by_itself.any())
             if self._found is not None and self._found[0] == source:
                 key = self._found[1]
                 assert isinstance(key, DmxKey)
