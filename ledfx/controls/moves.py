@@ -21,8 +21,9 @@ _LATELY = 120.0  # as far back as they count
 _ENDLESS = 8.0
 # Channels that began a move within this many seconds move together.
 _TOGETHER = 0.5
+_NEWEST = 6  # so many of the last pauses are compared
 # Pauses are alike with a difference of this share of them, and this many seconds.
-_ALIKE, _ALIKE_SECONDS = 0.05, 0.1
+_ALIKE, _ALIKE_SECONDS = 0.05, 0.2
 
 Mask = npt.NDArray[np.bool_]
 
@@ -152,7 +153,9 @@ class Moves:
         is_moved = self._count > 0
         paused_for = np.where(np.isfinite(self._paused_for), self._paused_for, -1e9)
         last = self._last(paused_for)[:, None]
-        alike = np.abs(paused_for - last) <= _ALIKE * np.abs(last) + _ALIKE_SECONDS
+        newest = np.partition(self._began_at, -_NEWEST, axis=1)[:, -_NEWEST, None]
+        alike = (self._began_at >= newest) & np.isfinite(self._began_at)
+        alike &= np.abs(paused_for - last) <= _ALIKE * np.abs(last) + _ALIKE_SECONDS
         # The last one is like itself.
         keeps_time = (last[:, 0] > 0) & (np.count_nonzero(alike, axis=1) > 2)
         found = self._endless() | keeps_time
