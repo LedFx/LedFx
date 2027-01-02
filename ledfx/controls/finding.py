@@ -13,7 +13,7 @@ from typing import Literal, NamedTuple, Self
 import numpy as np
 
 from ledfx.controls.mappings import ControlKey, DmxKey, OscKey
-from ledfx.controls.moves import MOST_MOVES, Moves
+from ledfx.controls.moves import Moves
 
 # An OSC message that comes again within this many seconds comes by itself, as a clock
 # does, or its fader was moving already.
@@ -27,15 +27,16 @@ _LET_GO = 0.5
 # When LedFx has heard a desk for less than this, it waits: the first lamp of a chase
 # moves alone.
 _KNOWS_AFTER = 4.0
-# The only channel that moves can be a fader that somebody tries, or a lamp that blinks.
-# It moved so many times before, or fewer when LedFx hasn't heard the desk for long.
-_KNOWS_WELL_AFTER, _TRIES = 20.0, 2
+_KNOWS_WELL_AFTER = 20.0
 # What runs on a desk shows in what moved within this many seconds.
 _RUNS = 12.0
 # A lamp has moved about as often as the others. One that did so less often than this share
 # of them isn't one of them, once they have moved so many times.
 _LESS_OFTEN, _USUAL_TIMES = 0.25, 6
-_ENOUGH_TIMES = 4  # for a program, when nothing else moves
+# The same share when all others keep time. Somebody may have tried the fader many times.
+_LESS_OFTEN_THAN_STEADY = 0.7
+# One that moved fewer times before, and rests, is no program.
+_TRIES, _TRIES_OF_A_SET_UP_ONE = 2, 4
 _TREMBLES = 2  # a channel that nobody moves can be off by so much
 _MOST = 20  # with more at once, nobody can tell
 
@@ -52,7 +53,7 @@ class Used(NamedTuple):
     looks_like: LooksLike
 
 
-# None: so much moves on a desk that LedFx can't tell.
+# None, once: something moves on a desk, and LedFx can't tell whether a hand does it.
 Tell = Callable[[Used | None], None]
 
 
@@ -116,6 +117,7 @@ class _Suspect(NamedTuple):
     place: _DmxPlace
     times_before: int  # that it moved
     is_new: bool  # since the search began
+    is_program: bool  # it moves as nobody's hand does
     is_unsure: bool = False
 
 
@@ -138,6 +140,7 @@ class ControlFinder:
         self._since = loop.time()  # it looks for what somebody moves from then on
         self._found: _Place | None = None
         self._values = _Values()
+        self._told_of_none = False
         self._universes: dict[str, Universe] = {}  # by their source
         self._decides: asyncio.TimerHandle | None = None
 
@@ -198,11 +201,11 @@ class ControlFinder:
             self._decides = self._loop.call_later(wait, self._decide)
             return
         suspects = self._suspects(now, known_for)
-        if not any(one.is_new for one in suspects):
-            return
-        place = self._one_of(suspects)
+        is_any_new = any(one.is_new for one in suspects)
+        place = self._one_of(suspects) if is_any_new else None
         if place is None:
-            if self._found is None:
+            if self._found is None and not self._told_of_none:
+                self._told_of_none = True
                 self._tell(None)
         elif place != self._found:
             key = place[1]
@@ -215,6 +218,7 @@ class ControlFinder:
         moving: list[_Suspect] = []
         # How often each channel moved that did lately, and where it is.
         runs: dict[_DmxPlace, int] = {}
+        unsteady: set[_DmxPlace] = set()
         is_known = known_for >= _KNOWS_WELL_AFTER
         for source, universe in self._universes.items():
             moves = universe.moves
@@ -235,40 +239,71 @@ class ControlFinder:
             is_recent &= ~(let_go & moves.rest_since(now - _LET_GO))
             for channel in np.flatnonzero(lately).tolist():
                 key = universe.key_of(channel)
-                is_program = bool(by_itself[channel])
+                place = source, key
                 count = int(times[channel])
+                is_program = bool(by_itself[channel])
                 # Somebody may have tried others before this one.
                 is_over = count < _TRIES and not is_recent[channel]
-                may_be_set_up = count < _ENOUGH_TIMES and self._is_set_up(key)
-                if is_program or not (is_over or may_be_set_up):
-                    runs[source, key] = MOST_MOVES if is_program else count
-                if is_recent[channel] and not is_program:
-                    moving.append(_Suspect((source, key), count, bool(is_new[channel])))
+                is_done = count < _TRIES_OF_A_SET_UP_ONE and self._is_set_up(key)
+                if is_program or place == self._found or not (is_over or is_done):
+                    runs[place] = count
+                    if not is_program and place != self._found:
+                        unsteady.add(place)
+                if is_recent[channel]:
+                    is_new_one = bool(is_new[channel])
+                    moving.append(_Suspect(place, count, is_new_one, is_program))
+        # One that moves by itself can only be it when nothing else moves: itself, and the
+        # other half of a fader with 16 bits on either side.
+        if len(runs) > 3:
+            moving = [one for one in moving if not one.is_program]
         if len(moving) > _MOST:
             return [one._replace(is_unsure=True) for one in moving]
         counts = sorted(runs.values())
-        suspects = []
-        for one in moving:
-            source, key = one.place
-            others = counts.copy()
-            for channel in range(key.channel - 1, key.channel + 2):
-                # The other half of a fader with 16 bits is beside it.
-                beside = runs.get((source, key._replace(channel=channel)))
-                if beside is not None:
-                    others.remove(beside)
-            if not others:
-                too_often = _ENOUGH_TIMES if is_known else _TRIES
-                is_unsure = one.times_before >= too_often
-            else:
-                usual = median(others)
-                is_unsure = usual < _USUAL_TIMES
-                if not is_unsure and one.times_before >= usual * _LESS_OFTEN:
-                    continue  # one of them
-            suspects.append(one._replace(is_unsure=is_unsure))
+        judged = [self._judge(one, runs, counts, unsteady) for one in moving]
+        suspects = [one for one in judged if one is not None]
         # A fader that was set up just now, before the next one, is no other suspect.
         return [
             one for one in suspects if one.is_new or not self._is_set_up(one.place[1])
         ]
+
+    def _judge(
+        self,
+        one: _Suspect,
+        runs: dict[_DmxPlace, int],
+        counts: list[int],
+        unsteady: set[_DmxPlace],
+    ) -> _Suspect | None:
+        """None when it is part of what runs there. runs: how often each channel moved,
+        counts: the same, sorted, and unsteady: those that don't move by themselves."""
+        source, key = one.place
+        beside = {
+            (source, key._replace(channel=channel))
+            for channel in range(key.channel - 1, key.channel + 2)
+        }
+        others = counts.copy()
+        for place in beside & runs.keys():
+            others.remove(runs[place])
+        if not others:
+            return one
+        is_found = one.place == self._found or (
+            # Or its other half.
+            self._found in beside and one.times_before >= _USUAL_TIMES
+        )
+        if one.is_program or is_found:
+            return None
+        if runs.keys() - beside == {self._found}:
+            # It may take the place of the one before, but no lamp does again and again.
+            return one if one.times_before < max(_USUAL_TIMES, others[0]) else None
+        if self._found in runs and self._found not in beside:
+            others.remove(runs[self._found])
+        usual = median(others)
+        if one.times_before >= _USUAL_TIMES > usual:
+            return None  # what moves so much oftener than the others is a program
+        is_steady = unsteady <= beside
+        if usual < _USUAL_TIMES and not is_steady:
+            return one._replace(is_unsure=True)
+        share = _LESS_OFTEN_THAN_STEADY if is_steady else _LESS_OFTEN
+        return one if one.times_before < max(1, usual * share) else None
 
     def _one_of(self, suspects: list[_Suspect]) -> _DmxPlace | None:
         """The one that somebody moves, if only one can be it."""

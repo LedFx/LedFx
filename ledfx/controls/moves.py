@@ -22,7 +22,7 @@ _ENDLESS = 8.0
 # Channels that began a move within this many seconds move together.
 _TOGETHER = 0.5
 # Pauses are alike with a difference of this share of them, and this many seconds.
-_ALIKE, _ALIKE_SECONDS = 0.15, 0.1
+_ALIKE, _ALIKE_SECONDS = 0.05, 0.1
 
 Mask = npt.NDArray[np.bool_]
 
@@ -133,26 +133,29 @@ class Moves:
         return self._last(self._began_at) >= when
 
     def times_before(self) -> npt.NDArray[np.int64]:
-        """How often each moved lately, before its last move."""
+        """How often each moved lately, before its last move. One that goes on endlessly
+        counts as if it had moved all the time."""
         last = self._last(self._began_at)
         since = np.where(np.isfinite(last), last, np.inf) - _LATELY
-        return np.count_nonzero(self._began_at >= since[:, None], axis=1) - 1
+        times = np.count_nonzero(self._began_at >= since[:, None], axis=1) - 1
+        return np.where(self._endless(), MOST_MOVES, times)
+
+    def _endless(self) -> Mask:
+        is_moved = self._count > 0
+        began = np.where(is_moved, self._last(self._began_at), 0)
+        return is_moved & (np.where(is_moved, self._far_at, 0) - began > _ENDLESS)
 
     def by_themselves(self) -> Mask:
         """Those that move as nobody's hand does: endlessly, or again and again after
         the same pause, as a lamp that blinks. And those that move together with them."""
         began = self._last(self._began_at)
         is_moved = self._count > 0
-        endless = is_moved & (
-            np.where(is_moved, self._far_at, 0) - np.where(is_moved, began, 0)
-            > _ENDLESS
-        )
         paused_for = np.where(np.isfinite(self._paused_for), self._paused_for, -1e9)
         last = self._last(paused_for)[:, None]
         alike = np.abs(paused_for - last) <= _ALIKE * np.abs(last) + _ALIKE_SECONDS
         # The last one is like itself.
         keeps_time = (last[:, 0] > 0) & (np.count_nonzero(alike, axis=1) > 2)
-        found = endless | keeps_time
+        found = self._endless() | keeps_time
         # A pan with 16 bits has two channels, side by side.
         both = is_moved[1:] & is_moved[:-1]
         apart = np.where(both, began[1:], 0) - np.where(both, began[:-1], 0)

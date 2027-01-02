@@ -107,6 +107,8 @@ MAX_UNMAPPED_UNIVERSES = 64
 # Seconds a sender may be silent before another one can have its universe.
 # Art-Net repeats DMX that does not change at least every 4 seconds.
 SOURCE_TIMEOUT = 4.0
+# Seconds from one look at what the channels do to the next, see _look_for_moves.
+LOOK_EVERY = 0.1
 
 # Seconds from one warning about a second sender to the next, for all universes
 # together: a stranger can send every one of them.
@@ -246,6 +248,9 @@ class _Stream:
     told: bytes | None = None
     # What its channels did lately, for whoever looks for a fader.
     moves: Moves | None = None
+    # When they were looked at last, and what they were then.
+    looked_at: float = 0.0
+    seen: bytes = b""
     told_of_second_source: bool = False
 
 
@@ -993,14 +998,15 @@ class DMXInput(Integration):
         at = time.monotonic()  # as the time of the loop, which whoever looks goes by
         if before is None or stream.moves is None:
             stream.moves = Moves(now, at)
+            stream.looked_at, stream.seen = at, now
             for channel in channels:
                 controls.stands_at(
                     DmxKey(universe, channel, PROTOCOL), _channel(now, channel)
                 )
             return
+        self._look_for_moves(universe, stream, now, at)
         if now == before:
             return
-        went_far = stream.moves.add(now, at)
         for channel in channels:
             value, last = _channel(now, channel), _channel(before, channel)
             if value != last:
@@ -1011,7 +1017,21 @@ class DMXInput(Integration):
                     quiet_for=0.0,  # a desk sends all the time
                     source=self._place_of(universe),
                 )
-        if controls.is_finding():
+
+    def _look_for_moves(
+        self, universe: int, stream: _Stream, now: bytes, at: float
+    ) -> None:
+        """What the channels do, for whoever looks for a fader. While nobody does, a few
+        looks a second tell enough."""
+        controls = self._ledfx.controls
+        is_finding = controls.is_finding()
+        if stream.moves is None or now == stream.seen:
+            return
+        if not is_finding and at - stream.looked_at < LOOK_EVERY:
+            return
+        stream.looked_at, stream.seen = at, now
+        went_far = stream.moves.add(now, at)
+        if is_finding:
             heard = Universe(PROTOCOL, universe, stream.moves)
             controls.desk_sent(self._place_of(universe), heard, went_far=went_far)
 

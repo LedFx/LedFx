@@ -285,10 +285,10 @@ async def test_a_pad_of_a_hand_on_a_light_that_keeps_the_desk_off(
 
 
 @pytest.mark.parametrize("when_pressed", ["switch", "follow"])
-async def test_a_desk_takes_off_only_what_it_gave(
+async def test_no_light_keeps_the_color_of_a_pad_that_is_off(
     ledfx: MagicMock, when_pressed: str
 ) -> None:
-    """A light that keeps it off goes on with the color that a hand gave it."""
+    """Also not one that keeps the desk off, and had a pad of a hand before."""
     set_up(ledfx, 1, PAD.model_copy(update={"when_pressed": when_pressed}))
     ledfx.venues.add_virtual(PAD_SET, MIRROR)
     ledfx.virtuals.set_dmx_paused(BIRD, True)
@@ -304,10 +304,8 @@ async def test_a_desk_takes_off_only_what_it_gave(
     if when_pressed == "switch":
         await send(ledfx, 255)
     assert ledfx.venues.active_pad(PAD_SET) is None
-    assert bird.color_override == of_hand
-    assert mirror.color_override is None
-    ledfx.venues.clear_override(PAD_SET)
     assert bird.color_override is None
+    assert mirror.color_override is None
 
 
 def test_what_a_desk_operates(ledfx: MagicMock) -> None:

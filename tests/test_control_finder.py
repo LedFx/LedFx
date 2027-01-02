@@ -82,6 +82,10 @@ def desk() -> Desk:
 # What runs on a desk, by what each sends after so many seconds.
 
 
+def nothing(now: float) -> dict[str, int]:
+    return {}
+
+
 def chase(now: float) -> dict[str, int]:
     """Four lamps, one after the other."""
     return {f"c{lamp + 1}": 255 * (int(now * 2) % 4 == lamp) for lamp in range(4)}
@@ -134,12 +138,14 @@ PROGRAMS = [
 def test_a_fader_beside_a_program(
     program: Callable[[float], dict[str, int]], waits: float
 ) -> None:
-    """It ran before somebody looked for the fader, and isn't found itself."""
+    """It ran before somebody looked for the fader, and isn't found itself, but for a
+    lamp that moves all alone: that could be a hand."""
     desk = Desk()
     desk.run(program, 45)
     desk.look()
     desk.run(program, waits)
-    assert set(desk.told) <= {None}
+    if program not in (blinking_lamp, moving_light):
+        assert set(desk.told) <= {None}
     began = desk.loop.time() - 1000
     desk.run(program, 2, hand=lambda now: min(200, round(150 * (now - began))))
     assert desk.found() == (DmxKey(0, 40), "fader")
@@ -161,6 +167,34 @@ def test_a_fader_that_somebody_tried_before(
     desk.run(program, 2)
     desk.run(program, 2, hand=lambda _: 200)
     assert desk.found() == (DmxKey(0, 40), "button")
+
+
+@pytest.mark.parametrize("times", range(1, 13))
+@pytest.mark.parametrize("pause", [2.5, 6, 9])
+@pytest.mark.parametrize("program", [nothing, chase, chase_with_gaps])
+def test_a_fader_that_somebody_tried_many_times(
+    program: Callable[[float], dict[str, int]], pause: float, times: int
+) -> None:
+    """That is what people do first, and who isn't found goes on with it."""
+    desk = Desk()
+    desk.run(program, 60)
+    for n in range(times):
+        desk.run(program, 0.5, hand=lambda _, n=n: 200 * (n % 2 == 0))
+        desk.run(program, pause + n % 3 / 2)
+    desk.look()
+    desk.run(program, 2)
+    to = 200 * (times % 2 == 0)
+    desk.run(program, 2, hand=lambda _: to)
+    assert desk.found() == (DmxKey(0, 40), "button")
+
+
+def test_it_says_when_it_cannot_tell() -> None:
+    """Nobody has to wait for what doesn't come."""
+    desk = Desk()
+    desk.run(chase, 30)
+    desk.look()
+    desk.run(chase, 3)
+    assert desk.told == [None]
 
 
 def test_it_waits_until_it_knows_the_desk() -> None:

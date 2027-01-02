@@ -20,6 +20,9 @@ class SubscribeControls(ClientMessage):
     out: OSC messages that came in the 2 seconds before, and channels of a desk that go
     on moving as they did until now.
 
+    When something moves on a desk and none of it can be named, one message says so. That
+    is so beside a chase until somebody moves a fader.
+
     What runs on a desk can still look like a hand. So show people what was found before
     you set it up, and go on reading: when somebody moves another channel later, or
     something that sends OSC, a message names that one instead. One that sends OSC stays.

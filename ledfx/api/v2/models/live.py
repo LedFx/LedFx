@@ -292,9 +292,9 @@ class ControlInUse(ServerMessage):
     type: Literal["control_in_use"] = "control_in_use"
     id: StreamId
     used: UsedControl | None = Field(
-        description="Null when so much moves on a desk, as with a chase that has just "
-        "begun, that LedFx can't tell which channel somebody moves. A later message can "
-        "name another one than this"
+        description="Null when something moves on a desk, and LedFx can't tell whether "
+        "somebody moves it: a chase, say. A later message can name one, or another one "
+        "than this"
     )
 
 

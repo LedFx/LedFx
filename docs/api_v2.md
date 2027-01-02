@@ -838,9 +838,10 @@ Behaviour worth knowing:
 - `subscribe_controls` over the websocket finds the button or the fader that somebody uses. What
   runs on a desk can look like a hand, so show people what was found, with its value, before you
   set it up. When somebody moves another channel later, a message names that one instead, until
-  you close the subscription. LedFx learns all the time what moves by itself on a desk. When it
-  has heard the desk for only a few seconds, it waits for some more before it names a channel, and
-  then it errs more often.
+  you close the subscription. It works best when nothing else moves
+  on the desk, or when what runs there has gone on for half a minute: LedFx learns all the time
+  what moves by itself. So ask people to stop it or to wait, and to move their fader once more if
+  the wrong one is shown. `used` is null when something moves and LedFx can't tell.
 - For a button, the action is `start_scene`, `start_playlist`, `next_scene`,
   `stop_playlist`, `lights_off` or `press_pad`. A button has one mapping. `lights_off`
   and `press_pad` have `when_pressed`: `switch` changes it with each press, and `follow`

@@ -134,7 +134,6 @@ class PadPress:
     _venues: "VenueManager"
     _venue_id: str
     _press: int
-    _by_dmx: bool
 
     @classmethod
     def make(
@@ -147,7 +146,7 @@ class PadPress:
     ) -> Self:
         """Raises what VenueManager.activate_override raises."""
         press = venues.activate_override(venue_id, pad_index, by_dmx=by_dmx)
-        return cls(venues, venue_id, press, by_dmx)
+        return cls(venues, venue_id, press)
 
     def is_on(self) -> bool:
         return self._venues.press_that_is_on(self._venue_id) == self._press
@@ -155,7 +154,7 @@ class PadPress:
     def let_go(self) -> None:
         """Take the pad's color off the lights, unless somebody else pressed since."""
         if self.is_on():
-            self._venues.clear_override(self._venue_id, by_dmx=self._by_dmx)
+            self._venues.clear_override(self._venue_id)
 
 
 class Outcome(StrEnum):
@@ -233,7 +232,7 @@ class Button:
         if is_on and pad.when_pressed == "switch":
             if self._by_dmx and not venues.may_dmx_clear(pad.pad_set_id):
                 return NOT_NOW
-            venues.clear_override(pad.pad_set_id, by_dmx=self._by_dmx)
+            venues.clear_override(pad.pad_set_id)
         else:
             self._pad = PadPress.make(
                 venues, pad.pad_set_id, pad.pad_index, by_dmx=self._by_dmx
