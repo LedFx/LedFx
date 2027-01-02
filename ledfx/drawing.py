@@ -12,10 +12,11 @@ A device whose sends can wait sends from a thread of its own
 
 A slow light must not hold up the others. What takes QUICK_DRAW_S or longer to
 draw on average moves to a second lane, with one thread for late work, and is
-tried on the main lane again a while later. Several lights that are quicker than
-that can still be too much for the main lane together: then the costliest of them
-moves too. A draw may also not end at all: a watch notices one that has taken
-HANG_AFTER_S, and gives its lane a new thread, while the old one finishes that
+tried on the main lane again a while later. So does a light that leaves out every
+second frame, as each takes it longer than one lasts (LeftOut). Several lights that
+are quicker than that can still be too much for the main lane together: then the
+costliest of them moves too. A draw may also not end at all: a watch notices one that
+has taken HANG_AFTER_S, and gives its lane a new thread, while the old one finishes that
 draw. So there are never more than three drawing threads, plus one for each draw
 that hangs at that moment. See docs/developer/threading_model.md.
 """
@@ -212,6 +213,13 @@ class NothingDrawn(float):
     __slots__ = ()
 
 
+class LeftOut(float):
+    """What a draw returns that left its frame out, as each of them takes its light longer
+    than one lasts: the seconds until the next one is due."""
+
+    __slots__ = ()
+
+
 class Draw(NamedTuple):
     """One draw that has ended, in seconds."""
 
@@ -289,8 +297,11 @@ class _Entry:
     # When it last came back.
     back_since: float = float("-inf")
     # How long its draws take on average, in seconds, wherever they run (see
-    # Drawing._cost_of).
+    # Drawing._cost_of). A frame that is left out is none.
     average: float = 0.0
+    # From which average on it is late work.
+    slow_from: float = QUICK_DRAW_S
+    has_left_out_last: bool = False
     # Whether its last draw took all the time that its frame rate allows.
     fills_its_time: bool = False
     # Whether it was added again after a remove, while its draw still runs.
@@ -301,7 +312,7 @@ class _Entry:
     @property
     def is_slow(self) -> bool:
         """By itself, and not only too much together with others."""
-        return self.average >= QUICK_DRAW_S
+        return self.average >= self.slow_from
 
 
 @dataclass(eq=False)
@@ -874,7 +885,17 @@ class Drawing:
         caller holds the lock."""
         ended = self._clock()
         took = min(ended - began, HANG_AFTER_S)
-        entry.average += SHARE_OF_ONE_DRAW * (min(cost, HANG_AFTER_S) - entry.average)
+        has_left_out = isinstance(due_in, LeftOut)
+        if has_left_out:
+            # Each of its frames would take the others one. It isn't noticed as with a
+            # light that draws all of them: the lane has a pause now, and isn't behind.
+            entry.slow_from = min(QUICK_DRAW_S, SHARE_DRAWING_BEHIND * due_in)
+        else:
+            if not entry.has_left_out_last:
+                entry.slow_from = QUICK_DRAW_S
+            cost = min(cost, HANG_AFTER_S)
+            entry.average += SHARE_OF_ONE_DRAW * (cost - entry.average)
+        entry.has_left_out_last = has_left_out
         entry.drawing_since = entry.drawing_on = None
         self._changed.notify_all()
         if due_in is None and entry.added_again:
@@ -896,8 +917,8 @@ class Drawing:
                 entry.lane = _LaneName.MAIN
                 entry.back_since = self._last_back = ended
                 # On the edge, if it was slow: its first draw decides.
-                entry.average = min(entry.average, QUICK_DRAW_S)
-        elif entry.is_slow:
+                entry.average = min(entry.average, entry.slow_from)
+        elif entry.is_slow and not has_left_out:
             # If this draw hung, the main lane went on without it already, on a new
             # thread.
             self._make_late(entry, began, ended)

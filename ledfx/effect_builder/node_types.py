@@ -386,6 +386,22 @@ class PictureParams(GeneratorParams):
     )
 
 
+class SentEffect(BaseModel):
+    """An effect of LedFx with its settings. Those that are left out have their
+    defaults."""
+
+    model_config = CLOSED
+
+    type: str
+    config: dict[str, object] = {}
+
+
+class EffectParams(Params):
+    effect: SentEffect | None = Field(
+        None, title="Effect", description="Which one, with its own settings"
+    )
+
+
 # ---- the layer -------------------------------------------------------------
 
 BlendMode = Literal["normal", "add", "screen", "multiply", "lighten"]
@@ -479,6 +495,9 @@ NODE_TYPES: Mapping[str, NodeType] = {
         "A picture, still or animated. Good as a mask",
         Suits.MATRIX,
         PictureParams,
+    ),
+    "effect": NodeType(
+        "Effect", "Any LedFx effect, such as Smoke or Plasma", Suits.BOTH, EffectParams
     ),
     "layer": NodeType(
         "Layer",

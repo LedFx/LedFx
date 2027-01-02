@@ -207,6 +207,46 @@ async def test_a_dial_named_like_a_setting_that_only_v1_shows(
     assert {"audio_device", "complex_segments"} <= set(form["schema"]["properties"])
 
 
+async def test_an_effect_in_a_layer_is_checked_as_strictly_as_on_a_light(
+    v2_client: Client,
+) -> None:
+    shows = {"type": "rainbow", "config": {"brightness": "1", "no_such": 1}}
+    also = {"type": "plasma2d", "config": {"gradient": "grd_abcdefghjk"}}
+    nodes = [
+        {"id": "a", "type": "effect", "params": {"effect": shows}},
+        {"id": "b", "type": "effect", "params": {"effect": also}},
+        {"id": "c", "type": "effect", "params": {"effect": {"type": "blender"}}},
+    ]
+    body: Json = {"definition": {"version": 1, "nodes": nodes, "output": "a"}}
+    resp = await v2_client.post(f"{PATH}/validate", json=body)
+    problem = await expect_problem(resp, 422, "validation")
+    at: list[object] = ["body", "definition", "nodes"]
+    assert [error["loc"] for error in problem["errors"]] == [
+        [*at, 0, "params", "effect", "config", "brightness"],
+        [*at, 0, "params", "effect", "config", "no_such"],
+        [*at, 1, "params", "effect", "config", "gradient"],
+        [*at, 2, "params", "effect", "type"],
+    ]
+
+
+async def test_an_effect_says_whether_a_layer_can_show_it(v2_client: Client) -> None:
+    own = await _save(v2_client)
+    forms = await (await v2_client.get(SCHEMAS)).json()
+    not_usable = {form["type"] for form in forms if not form["usable_as_layer"]}
+    # One that runs others, one that names a light, and one that people made.
+    assert not_usable == {"blender", "radial", own["id"]}
+
+
+async def test_an_effect_in_a_layer_comes_back_as_it_was_sent(
+    v2_client: Client,
+) -> None:
+    shows = {"type": "rainbow", "config": {"speed": 2}}
+    node: Json = {"id": "a", "type": "effect", "params": {"effect": shows}}
+    definition: Json = {"version": 1, "nodes": [node], "output": "a"}
+    saved = await _save(v2_client, definition=definition)
+    assert saved["definition"] == definition
+
+
 async def test_a_good_definition_passes_the_check_and_is_not_saved(
     v2_client: Client,
 ) -> None:
@@ -542,6 +582,38 @@ async def test_an_effect_says_which_of_its_pictures_are_gone(
     body: Json = {"name": "Logo", "definition": _pictures("", "gone.png")}
     changed = await (await v2_client.put(where, json=body)).json()
     assert changed["missing_pictures"] == ["gone.png"]
+
+
+def _effects_of_ledfx(*pictures: str) -> Json:
+    """A layer for each picture, with a GIF player."""
+    nodes: list[Json] = [
+        {
+            "id": f"p{index}",
+            "type": "effect",
+            "params": {
+                "effect": {"type": "gifplayer", "config": {"image_location": src}}
+            },
+        }
+        for index, src in enumerate(pictures)
+    ]
+    return {"version": 1, "nodes": nodes, "output": "p0"}
+
+
+async def test_a_picture_that_an_effect_of_ledfx_lacks_is_named_too(
+    v2_client: Client, tmp_path: Path
+) -> None:
+    core_of(v2_client).config_dir = str(tmp_path)
+    web = "https://example.com/cat.gif"
+    definition = _effects_of_ledfx("gone.gif", web, "builtin://skull.gif", "")
+    saved = await _save(v2_client, "Cats", definition)
+    assert saved["missing_pictures"] == ["gone.gif"]
+    [listed] = await _own(v2_client)
+    assert listed["missing_pictures"] == ["gone.gif"]
+    body: Json = {"definition": definition}
+    draft = await (await v2_client.post("/api/v2/effect-drafts", json=body)).json()
+    assert draft["missing_pictures"] == ["gone.gif"]
+    [draft] = await (await v2_client.get("/api/v2/effect-drafts")).json()
+    assert draft["missing_pictures"] == ["gone.gif"]
 
 
 async def test_a_picture_from_the_web_is_refused(

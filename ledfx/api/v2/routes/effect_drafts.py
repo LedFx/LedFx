@@ -17,14 +17,14 @@ from ledfx.api.v2.models.effects import (
 from ledfx.api.v2.models.ids import DraftIdParam
 from ledfx.api.v2.routes.effects import checked
 from ledfx.drafts import Draft, DraftChanges
-from ledfx.effect_builder.program import picture_srcs
+from ledfx.effect_builder.program import pictures_to_have
 from ledfx.errors import NotFound
 
 router = Router(tag="effects")
 
 
 async def _shown(draft: Draft, ledfx: LedFxDep) -> EffectDraft:
-    missing = await ledfx.pictures.missing(picture_srcs(draft.description))
+    missing = await ledfx.pictures.missing(pictures_to_have(draft.description))
     return EffectDraft.of(draft, missing)
 
 
@@ -32,7 +32,7 @@ async def _shown(draft: Draft, ledfx: LedFxDep) -> EffectDraft:
 async def list_effect_drafts(ledfx: LedFxDep) -> list[EffectDraft]:
     """List the effects that are being made."""
     drafts = ledfx.drafts.all()
-    used = {src for draft in drafts for src in picture_srcs(draft.description)}
+    used = {src for draft in drafts for src in pictures_to_have(draft.description)}
     missing = await ledfx.pictures.missing(used)
     return [EffectDraft.of(draft, missing) for draft in drafts]
 
@@ -58,7 +58,7 @@ async def create_effect_draft(body: EffectDraftCreate, ledfx: LedFxDep) -> Effec
     definition, and when the light can't draw it in time.
     """
     draft = await ledfx.drafts.create(
-        checked(body.definition),
+        checked(body.definition, ledfx.effects),
         duration_s=body.duration_s,
         name=body.name,
         effect_id=body.effect_id,
@@ -93,7 +93,7 @@ async def update_effect_draft(
     update = body.apply(EffectDraftUpdate.of(draft))
     changes: DraftChanges = {}
     if "definition" in body.data:
-        changes["description"] = checked(update.definition)
+        changes["description"] = checked(update.definition, ledfx.effects)
     if "name" in body.data:
         changes["name"] = update.name
     if "duration_s" in body.data:

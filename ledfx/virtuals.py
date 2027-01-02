@@ -64,7 +64,7 @@ from ledfx.configuration.randomize import randomize_effect_config
 from ledfx.configuration.store import QUARANTINE_FILE_NAME
 from ledfx.devices import Device, MatrixShape, SegmentPixels, SubVirtual
 from ledfx.drafts import LightLost
-from ledfx.drawing import HANG_AFTER_S, ON_TIME, Drawn, NothingDrawn
+from ledfx.drawing import HANG_AFTER_S, ON_TIME, Drawn, LeftOut, NothingDrawn
 from ledfx.effect_builder.effect import BuiltEffect
 from ledfx.effect_transition import Switching, Transition
 from ledfx.effects import DummyEffect, Effect, settings_without_virtual
@@ -1757,7 +1757,7 @@ class Virtual:
             return NothingDrawn(LOCK_RETRY_S)
         frame_at = max(min(start_time, self._frame_due), start_time - MADE_UP_AT_MOST_S)
         self.frame_at = frame_at
-        has_failed = False
+        has_failed = has_left_out = False
         try:
             switching = self._switching
             if switching is not None:
@@ -1767,6 +1767,7 @@ class Virtual:
                 frame = self.assemble_frame()
                 if self.lock is not lock:
                     return None  # it hung, and was left behind
+                has_left_out = self._has_left_out_a_frame()
                 wash = None if self._paused else self._dmx_wash
                 if frame is not None and not self._paused:
                     # DMX wash takeover (fixture mode) wins over everything:
@@ -1823,7 +1824,19 @@ class Virtual:
         now = time.perf_counter()
         due_in = max(0.001, frame_at + self._between_two_frames() - now)
         self._frame_due = now + due_in
-        return NothingDrawn(due_in) if has_failed else due_in
+        if has_failed:
+            return NothingDrawn(due_in)
+        return LeftOut(due_in) if has_left_out else due_in
+
+    def _has_left_out_a_frame(self) -> bool:
+        """Whether the frame just now only shows the one before again. The caller holds
+        self.lock."""
+        draft, effect = self._draft, self._active_effect
+        if draft is not None and draft.is_active and not draft.is_dark:
+            effect = draft
+        # One that fades out was drawn in any case.
+        is_alone = self.leaving_effect is None
+        return is_alone and effect is not None and effect.left_out_a_frame
 
     @property
     def sends_frames(self) -> bool:
@@ -2593,17 +2606,17 @@ class Virtual:
                     new.frequency_min, new.frequency_max
                 )
                 # Clear cached effect properties so the changes take effect
-                for effect in (self._active_effect, self._draft):
+                for effect in (*self.shown_effects(), self._draft):
                     if effect is not None and hasattr(
                         effect, "frequency_range_changed"
                     ):
                         effect.frequency_range_changed()
 
             # if a virtual level config change impacts a 2d effect layout, then trigger an init
-            if (new.rows != old.rows or new.rotate != old.rotate) and hasattr(
-                self._active_effect, "set_init"
-            ):
-                self._active_effect.set_init()
+            if new.rows != old.rows or new.rotate != old.rotate:
+                for effect in (*self.shown_effects(), self._draft):
+                    if effect is not None and hasattr(effect, "set_init"):
+                        effect.set_init()
 
             if mapping_changed:
                 self._compile_device_remap()
@@ -4633,7 +4646,8 @@ class VirtualManager:
         transition is shown, with fallback also when the current effect comes back;
         None shows it only without fallback. With store False the effect only
         runs: nothing is stored or saved, so a restart brings back the stored
-        effect. A built effect draws on from where goes_on_from is.
+        effect. A built effect draws on from where goes_on_from is, and takes over the
+        effects of LedFx in it. When that raises, call goes_on_from.goes_on_itself.
         """
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
@@ -4654,7 +4668,7 @@ class VirtualManager:
         if somebody_chose:
             effect.chosen_places = effect.PARTS
         if goes_on_from is not None and isinstance(effect, BuiltEffect):
-            effect.go_on_from(goes_on_from)
+            effect.take_over_from(goes_on_from)
         self._start_effect(
             virtual, effect, fallback, transition=transition, store=store
         )

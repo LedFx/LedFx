@@ -39,6 +39,8 @@ _NODE_TIMES: Mapping[str, _Time] = {
     # Of a line whose letters are drawn: that is once, for a new text or size.
     "text": _Time(150, 20),
     "picture": _Time(100, 60),
+    # Nobody knows before it runs, and it is never too much.
+    "effect": _Time(0, 0),
     "layer": _Time(12, 25),
 }
 

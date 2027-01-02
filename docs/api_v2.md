@@ -281,6 +281,11 @@ Effects, and how people build their own:
 - **A saved effect is an effect type.** Its id (`eff_8k3q2m9xwz`) works wherever a
   type does: on a virtual, in a scene and for presets. Its dials are its
   settings, and `GET /schemas/effect` lists it after the built-in ones.
+- **A layer can show an effect that comes with LedFx:** a node of the type `effect`, with
+  `"params": {"effect": {"type": "smoke2d", "config": {"speed": 1}}}`. It can be the
+  `image` or the `mask` of a layer. As a mask, its brightness counts. Each effect with
+  `usable_as_layer` in `GET /schemas/effect` can be one. That leaves out the Blender,
+  Radial and the effects that people made. Settings that are left out have their defaults.
 - **A change shows at once** on every light and in every scene that uses it, and
   what moves goes on moving. A dial that nobody turned takes its new default.
 - **A dial's id holds its value.** Under another label the value stays. If a dial
@@ -304,6 +309,11 @@ Effects, and how people build their own:
 - **Who operates the light gets it:** the draft leaves, and `light_lost` says why.
   A light that is switched off stays dark (`"off"`): switch it on first. Then
   `PATCH` with that light as `virtual_id` shows the draft there again.
+- **When a draft takes too long,** LedFx draws it at half the size, or only every second
+  frame (`slowed`), and `slowest_node` is the node that takes the most time. One that is
+  still too slow is refused, or leaves the light. On a light, nodes of the type `effect`
+  only ever slow a draft down: they don't count for that. On no light they do: a draft
+  whose frames each take LedFx 0.1 seconds of work is no longer drawn there.
 - **A draft needs no light.** `subscribe_draft_preview` shows it on the websocket,
   from its start to its end, wherever it moves. `shape` says what it is drawn on: that
   of its light, as it hangs on the wall, and after that the same, so the preview goes
@@ -318,7 +328,8 @@ Effects, and how people build their own:
   `running_revision` is lower than `revision`, and `problem` says why. If there is
   none before, or it takes too long, the light shows its own effect again. One that
   had worked for a while first starts afresh: when that works, `problem` is set, and
-  `running_revision` stays the same.
+  `running_revision` stays the same. A node of the type `effect` that fails is black, and
+  the rest is drawn: then too `problem` is set, and `running_revision` stays the same.
 - **While no music plays,** `"sound": "test"` lets a draft hear a made-up beat of 120
   a minute, with every source that a setting can follow. Every other light, and the
   saved effect after a save, hears the real sound (`"live"`).

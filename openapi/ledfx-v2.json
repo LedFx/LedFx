@@ -17864,6 +17864,7 @@
               "discriminator": {
                 "mapping": {
                   "bars": "#/components/schemas/EffectNode_bars-Input",
+                  "effect": "#/components/schemas/EffectNode_effect-Input",
                   "gradient": "#/components/schemas/EffectNode_gradient-Input",
                   "layer": "#/components/schemas/EffectNode_layer-Input",
                   "noise": "#/components/schemas/EffectNode_noise-Input",
@@ -17911,6 +17912,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/EffectNode_picture-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_effect-Input"
                 },
                 {
                   "$ref": "#/components/schemas/EffectNode_layer-Input"
@@ -17966,6 +17970,7 @@
               "discriminator": {
                 "mapping": {
                   "bars": "#/components/schemas/EffectNode_bars-Output",
+                  "effect": "#/components/schemas/EffectNode_effect-Output",
                   "gradient": "#/components/schemas/EffectNode_gradient-Output",
                   "layer": "#/components/schemas/EffectNode_layer-Output",
                   "noise": "#/components/schemas/EffectNode_noise-Output",
@@ -18013,6 +18018,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/EffectNode_picture-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_effect-Output"
                 },
                 {
                   "$ref": "#/components/schemas/EffectNode_layer-Output"
@@ -18070,6 +18078,7 @@
               "discriminator": {
                 "mapping": {
                   "bars": "#/components/schemas/EffectNode_bars-Input",
+                  "effect": "#/components/schemas/EffectNode_effect-Input",
                   "gradient": "#/components/schemas/EffectNode_gradient-Input",
                   "layer": "#/components/schemas/EffectNode_layer-Input",
                   "noise": "#/components/schemas/EffectNode_noise-Input",
@@ -18117,6 +18126,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/EffectNode_picture-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_effect-Input"
                 },
                 {
                   "$ref": "#/components/schemas/EffectNode_layer-Input"
@@ -18253,8 +18265,20 @@
                 "type": "null"
               }
             ],
-            "description": "How it is drawn to stay within the time that its light has for a frame: at half the width and height, and then only every second frame too",
+            "description": "How it is drawn to stay within the time that its light has for a frame. half_size: at half the width and height. half_rate: only every second frame, and also at half the size where that helps. It doesn't help a node of the type effect",
             "title": "Slowed"
+          },
+          "slowest_node": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The id of the node that takes the most time, while slowed isn't null. Null too until that is known",
+            "title": "Slowest node"
           },
           "sound": {
             "$ref": "#/components/schemas/DraftSound",
@@ -18283,6 +18307,7 @@
           "problem",
           "missing_pictures",
           "slowed",
+          "slowest_node",
           "virtual_id",
           "light_lost",
           "shape",
@@ -18580,6 +18605,2172 @@
         "title": "EffectDraftUpdate",
         "type": "object"
       },
+      "EffectInLayer-Input": {
+        "additionalProperties": false,
+        "description": "An effect that comes with LedFx: one with usable_as_layer in GET /schemas/effect.\nSettings left out have their defaults.",
+        "properties": {
+          "config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectConfig_another_light",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_bands",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_bands_matrix",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_bar",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_blade_power_plus",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_bleep",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_blender",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_block_reflections",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_blocks",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_chunchun",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_clone",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_color_chord",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_concentric",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_crawler",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_digitalrain2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_drop_pulse",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_energy",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_energy2",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_equalizer",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_equalizer2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_fade",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_filter",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_fire",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_flame2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_frontend",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_game_of_life",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_gifplayer",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_glitch",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_gradient",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_hierarchy",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_imagespin",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_keybeat2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_lava_lamp",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_magnitude",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_marching",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_melt",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_melt_and_sparkle",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_metro",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_multi_bar",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_noise2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_number",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_pitch_spectrum",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_pixels",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_plasma2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_plasmawled",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_power",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_radial",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_rain",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_rainbow",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_random_flash",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_real_strobe",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scan",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scan_and_flare",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scan_multi",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scroll",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scroll_plus",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_single_color",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_smoke2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_soap2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_spectrum",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_spotlight",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_strobe",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_texter2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_twinklefox",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_vumeter",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_water",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_waterfall2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_wavelength",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/SavedEffectSettings"
+              }
+            ],
+            "title": "Config"
+          },
+          "type": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "EffectInLayer",
+        "type": "object"
+      },
+      "EffectInLayer-Output": {
+        "description": "An effect that comes with LedFx: one with usable_as_layer in GET /schemas/effect.\nSettings left out have their defaults.",
+        "properties": {
+          "config": {
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_another_light"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "virtual_id",
+                  "fit"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_bands"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "band_count",
+                  "align"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_bands_matrix"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "band_count",
+                  "mirror",
+                  "flip_gradient",
+                  "flip_horizontal"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_bar"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "mode",
+                  "ease_method",
+                  "color_step",
+                  "beat_skip",
+                  "beat_offset",
+                  "skip_every",
+                  "invert"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_blade_power_plus"
+                  }
+                ],
+                "required": [
+                  "flip",
+                  "brightness",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "fix_hues",
+                  "mirror",
+                  "blur",
+                  "decay",
+                  "multiplier",
+                  "background_color",
+                  "frequency_range"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_bleep"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "flip_horizontal",
+                  "flip_vertical",
+                  "rotate",
+                  "test",
+                  "dump",
+                  "background_mode",
+                  "mirror_effect",
+                  "grad_power",
+                  "scroll_time",
+                  "frequency_range",
+                  "draw",
+                  "points",
+                  "size"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_blender"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "invert_mask",
+                  "mask_cutoff"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_block_reflections"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "fix_hues",
+                  "speed",
+                  "reactivity"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_blocks"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "block_count"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_chunchun"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "speed",
+                  "gap_size",
+                  "trail",
+                  "frequency_range",
+                  "reactivity"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_clone"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "flip_horizontal",
+                  "flip_vertical",
+                  "rotate",
+                  "test",
+                  "dump",
+                  "background_mode",
+                  "screen",
+                  "down",
+                  "across",
+                  "width",
+                  "height"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_color_chord"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "floor",
+                  "level_decay_s",
+                  "smoothing",
+                  "gap"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_concentric"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "flip_horizontal",
+                  "flip_vertical",
+                  "rotate",
+                  "test",
+                  "dump",
+                  "background_mode",
+                  "frequency_range",
+                  "invert",
+                  "power_multiplier",
+                  "gradient_scale",
+                  "stretch_height",
+                  "center_smoothing",
+                  "idle_speed"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_crawler"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "fix_hues",
+                  "speed",
+                  "reactivity",
+                  "sway",
+                  "chop",
+                  "stretch"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_digitalrain2d"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "flip_horizontal",
+                  "flip_vertical",
+                  "rotate",
+                  "test",
+                  "dump",
+                  "background_mode",
+                  "gradient",
+                  "count",
+                  "add_speed",
+                  "width",
+                  "run_seconds",
+                  "tail",
+                  "tail_segments",
+                  "impulse_decay",
+                  "multiplier"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_drop_pulse"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "riser_floor",
+                  "surge",
+                  "drop_hit_s"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_energy"
+                  }
+                ],
+                "required": [
+                  "flip",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "blur",
+                  "mirror",
+                  "color_cycler",
+                  "color_lows",
+                  "color_mids",
+                  "color_high",
+                  "sensitivity",
+                  "mixing_mode"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_energy2"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "fix_hues",
+                  "speed",
+                  "reactivity"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_equalizer"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "align",
+                  "gradient_repeat"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_equalizer2d"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "flip_horizontal",
+                  "flip_vertical",
+                  "rotate",
+                  "test",
+                  "dump",
+                  "background_mode",
+                  "peak_percent",
+                  "peak_decay",
+                  "peak_marks",
+                  "peak_color",
+                  "center",
+                  "max_vs_mean",
+                  "ring",
+                  "spin",
+                  "bands",
+                  "frequency_range",
+                  "spin_multiplier",
+                  "spin_decay",
+                  "power_gradient",
+                  "filtered"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_fade"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "speed"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_filter"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "color",
+                  "frequency_range",
+                  "use_gradient",
+                  "roll_speed",
+                  "boost"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_fire"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "fix_hues",
+                  "speed",
+                  "color_shift",
+                  "intensity",
+                  "fade_chance"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_flame2d"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "flip_horizontal",
+                  "flip_vertical",
+                  "rotate",
+                  "test",
+                  "dump",
+                  "background_mode",
+                  "spawn_rate",
+                  "velocity",
+                  "intensity",
+                  "blur_amount",
+                  "low_band",
+                  "mid_band",
+                  "high_band"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_frontend"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "flip_horizontal",
+                  "flip_vertical",
+                  "rotate",
+                  "test",
+                  "dump",
+                  "background_mode"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_game_of_life"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "flip_horizontal",
+                  "flip_vertical",
+                  "rotate",
+                  "test",
+                  "dump",
+                  "background_mode",
+                  "health_checks",
+                  "base_game_speed",
+                  "health_check_interval",
+                  "frequency_range",
+                  "beat_inject",
+                  "impulse_decay"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_gifplayer"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "resize_method",
+                  "flip_horizontal",
+                  "flip_vertical",
+                  "rotate",
+                  "test",
+                  "dump",
+                  "background_mode",
+                  "image_location",
+                  "bounce",
+                  "gif_fps"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_glitch"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "fix_hues",
+                  "speed",
+                  "reactivity",
+                  "saturation_threshold"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_gradient"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "modulate",
+                  "modulation_effect",
+                  "modulation_speed",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "speed"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_hierarchy"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "color_lows",
+                  "color_mids",
+                  "color_high",
+                  "brightness_boost",
+                  "threshold_lows",
+                  "threshold_mids",
+                  "switch_time"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_imagespin"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "flip_horizontal",
+                  "flip_vertical",
+                  "rotate",
+                  "test",
+                  "dump",
+                  "background_mode",
+                  "pattern",
+                  "frequency_range",
+                  "multiplier",
+                  "min_size",
+                  "bilinear",
+                  "spin",
+                  "clip",
+                  "image_source",
+                  "album_art"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_keybeat2d"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "resize_method",
+                  "flip_horizontal",
+                  "flip_vertical",
+                  "rotate",
+                  "test",
+                  "dump",
+                  "background_mode",
+                  "stretch_horizontal",
+                  "stretch_vertical",
+                  "center_horizontal",
+                  "center_vertical",
+                  "image_location",
+                  "beat_frames",
+                  "skip_frames",
+                  "deep_diag",
+                  "fake_beat",
+                  "keep_aspect_ratio",
+                  "force_fit",
+                  "ping_pong_skip",
+                  "ping_pong",
+                  "half_beat",
+                  "image_brightness"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_lava_lamp"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "fix_hues",
+                  "speed",
+                  "contrast",
+                  "reactivity"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_magnitude"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "frequency_range"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_marching"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "fix_hues",
+                  "speed",
+                  "reactivity"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_melt"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "fix_hues",
+                  "speed",
+                  "reactivity"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_melt_and_sparkle"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "fix_hues",
+                  "speed",
+                  "reactivity",
+                  "bg_bright",
+                  "lava_width",
+                  "strobe_threshold",
+                  "strobe_rate",
+                  "strobe_width",
+                  "strobe_decay_rate",
+                  "strobe_blur"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_metro"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_brightness",
+                  "diag",
+                  "pulse_period",
+                  "pulse_ratio",
+                  "steps",
+                  "background_color",
+                  "flash_color",
+                  "capture",
+                  "cpu_secs"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_multi_bar"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "mode",
+                  "ease_method",
+                  "color_step"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_noise2d"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "flip_horizontal",
+                  "flip_vertical",
+                  "rotate",
+                  "test",
+                  "dump",
+                  "background_mode",
+                  "speed",
+                  "intensity",
+                  "stretch",
+                  "zoom",
+                  "impulse_decay",
+                  "multiplier"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_number"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "flip_horizontal",
+                  "flip_vertical",
+                  "rotate",
+                  "test",
+                  "dump",
+                  "background_mode",
+                  "alpha",
+                  "option_1",
+                  "option_2",
+                  "value_option_1",
+                  "font",
+                  "text",
+                  "height_percent",
+                  "text_color",
+                  "resize_method",
+                  "text_effect",
+                  "deep_diag",
+                  "use_gradient",
+                  "impulse_decay",
+                  "multiplier",
+                  "speed_option_1",
+                  "scroll_direction",
+                  "value_source",
+                  "whole_digits",
+                  "decimal_digits",
+                  "negative"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_pitch_spectrum"
+                  }
+                ],
+                "required": [
+                  "flip",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "blur",
+                  "mirror",
+                  "fade_rate",
+                  "responsiveness"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_pixels"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_brightness",
+                  "diag",
+                  "speed",
+                  "step_period",
+                  "pixels",
+                  "background_color",
+                  "pixel_color",
+                  "build_up",
+                  "color_blend"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_plasma2d"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "flip_horizontal",
+                  "flip_vertical",
+                  "rotate",
+                  "test",
+                  "dump",
+                  "background_mode",
+                  "frequency_range",
+                  "density_vertical",
+                  "twist",
+                  "radius",
+                  "density",
+                  "lower"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_plasmawled"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "flip_horizontal",
+                  "flip_vertical",
+                  "rotate",
+                  "test",
+                  "dump",
+                  "background_mode",
+                  "frequency_range",
+                  "speed",
+                  "stretch_horizontal",
+                  "stretch_vertical",
+                  "size_multiplication",
+                  "speed_multiplication"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_power"
+                  }
+                ],
+                "required": [
+                  "flip",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "mirror",
+                  "blur",
+                  "sparks_color",
+                  "bass_decay_rate",
+                  "sparks_decay_rate"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_radial"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "flip_horizontal",
+                  "flip_vertical",
+                  "rotate",
+                  "test",
+                  "dump",
+                  "background_mode",
+                  "source_virtual",
+                  "edges",
+                  "x_offset",
+                  "y_offset",
+                  "twist",
+                  "polygon",
+                  "rotation",
+                  "spin",
+                  "frequency_range",
+                  "star"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_rain"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "mirror",
+                  "lows_color",
+                  "pulse_strip",
+                  "mids_color",
+                  "high_color",
+                  "lows_sensitivity",
+                  "mids_sensitivity",
+                  "high_sensitivity",
+                  "raindrop_animation"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_rainbow"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "speed",
+                  "frequency"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_random_flash"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "speed",
+                  "hit_color",
+                  "hit_duration",
+                  "hit_probability_per_sec",
+                  "hit_relative_size"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_real_strobe"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "gradient",
+                  "color_step",
+                  "bass_strobe_decay_rate",
+                  "strobe_color",
+                  "strobe_width",
+                  "strobe_decay_rate",
+                  "color_shift_delay",
+                  "bass_strobe_trigger",
+                  "strobe_trigger"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_scan"
+                  }
+                ],
+                "required": [
+                  "flip",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "modulate",
+                  "modulation_effect",
+                  "modulation_speed",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "blur",
+                  "mirror",
+                  "bounce",
+                  "scan_width",
+                  "speed",
+                  "color_scan",
+                  "frequency_range",
+                  "multiplier",
+                  "color_intensity",
+                  "use_grad",
+                  "full_grad",
+                  "count"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_scan_and_flare"
+                  }
+                ],
+                "required": [
+                  "flip",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "blur",
+                  "mirror",
+                  "bounce",
+                  "scan_width",
+                  "speed",
+                  "sparkles_max",
+                  "sparkles_size",
+                  "sparkles_time",
+                  "sparkles_threshold",
+                  "color_scan",
+                  "frequency_range",
+                  "multiplier",
+                  "color_intensity",
+                  "use_grad"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_scan_multi"
+                  }
+                ],
+                "required": [
+                  "flip",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "blur",
+                  "mirror",
+                  "bounce",
+                  "scan_width",
+                  "speed",
+                  "color_low",
+                  "color_mid",
+                  "color_high",
+                  "multiplier",
+                  "color_intensity",
+                  "use_grad",
+                  "input_source",
+                  "attack",
+                  "decay",
+                  "filter"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_scroll"
+                  }
+                ],
+                "required": [
+                  "flip",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "blur",
+                  "mirror",
+                  "speed",
+                  "decay",
+                  "threshold",
+                  "color_lows",
+                  "color_mids",
+                  "color_high"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_scroll_plus"
+                  }
+                ],
+                "required": [
+                  "flip",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "blur",
+                  "mirror",
+                  "scroll_per_sec",
+                  "decay_per_sec",
+                  "threshold",
+                  "color_lows",
+                  "color_mids",
+                  "color_high"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_single_color"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "modulate",
+                  "modulation_effect",
+                  "modulation_speed",
+                  "speed",
+                  "color"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_smoke2d"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "flip_horizontal",
+                  "flip_vertical",
+                  "rotate",
+                  "test",
+                  "dump",
+                  "background_mode",
+                  "speed",
+                  "stretch",
+                  "zoom",
+                  "impulse_decay",
+                  "multiplier"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_soap2d"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "flip_horizontal",
+                  "flip_vertical",
+                  "rotate",
+                  "test",
+                  "dump",
+                  "background_mode",
+                  "density",
+                  "speed",
+                  "intensity",
+                  "frequency_range"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_spectrum"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "rgb_mix"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_spotlight"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "spot_width",
+                  "fade_time",
+                  "max_active_spots",
+                  "use_gradient",
+                  "gradient_speed",
+                  "spot_color_span",
+                  "center_color",
+                  "edge_color"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_strobe"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "strobe_frequency",
+                  "strobe_decay",
+                  "beat_decay",
+                  "strobe_pattern"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_texter2d"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "flip_horizontal",
+                  "flip_vertical",
+                  "rotate",
+                  "test",
+                  "dump",
+                  "background_mode",
+                  "alpha",
+                  "option_1",
+                  "option_2",
+                  "value_option_1",
+                  "font",
+                  "text",
+                  "height_percent",
+                  "text_color",
+                  "resize_method",
+                  "text_effect",
+                  "deep_diag",
+                  "use_gradient",
+                  "impulse_decay",
+                  "multiplier",
+                  "speed_option_1",
+                  "scroll_direction"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_twinklefox"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "fix_hues",
+                  "speed",
+                  "phase_peak",
+                  "density",
+                  "frequency_range",
+                  "speed_reactivity",
+                  "density_reactivity"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_vumeter"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "peak_decay",
+                  "color_min",
+                  "color_max",
+                  "color_mid",
+                  "color_peak",
+                  "peak_percent",
+                  "max_volume"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_water"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "fix_hues",
+                  "speed",
+                  "vertical_shift",
+                  "bass_size",
+                  "mids_size",
+                  "high_size",
+                  "viscosity"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_waterfall2d"
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "flip_horizontal",
+                  "flip_vertical",
+                  "rotate",
+                  "test",
+                  "dump",
+                  "background_mode",
+                  "center",
+                  "max_vs_mean",
+                  "bands",
+                  "drop_secs",
+                  "fade_out"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_wavelength"
+                  }
+                ],
+                "required": [
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "blur"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/SavedEffectSettings"
+              }
+            ],
+            "title": "Config"
+          },
+          "type": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "EffectInLayer",
+        "type": "object"
+      },
       "EffectNodeParams_bars-Input": {
         "additionalProperties": false,
         "properties": {
@@ -18835,6 +21026,43 @@
           }
         },
         "title": "EffectNodeParams_bars",
+        "type": "object"
+      },
+      "EffectNodeParams_effect-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "effect": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectInLayer-Input"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which one, with its own settings",
+            "title": "Effect"
+          }
+        },
+        "title": "EffectNodeParams_effect",
+        "type": "object"
+      },
+      "EffectNodeParams_effect-Output": {
+        "properties": {
+          "effect": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectInLayer-Output"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which one, with its own settings",
+            "title": "Effect"
+          }
+        },
+        "title": "EffectNodeParams_effect",
         "type": "object"
       },
       "EffectNodeParams_gradient-Input": {
@@ -21327,6 +23555,88 @@
         "title": "EffectNode_bars",
         "type": "object"
       },
+      "EffectNode_effect-Input": {
+        "additionalProperties": false,
+        "description": "Any LedFx effect, such as Smoke or Plasma",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "ID",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs",
+            "unevaluatedProperties": false
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_effect-Input"
+          },
+          "type": {
+            "const": "effect",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_effect",
+        "type": "object"
+      },
+      "EffectNode_effect-Output": {
+        "description": "Any LedFx effect, such as Smoke or Plasma",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "ID",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_effect-Output"
+          },
+          "type": {
+            "const": "effect",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_effect",
+        "type": "object"
+      },
       "EffectNode_gradient-Input": {
         "additionalProperties": false,
         "description": "Colors that move along the light",
@@ -23721,6 +26031,11 @@
             "title": "Type",
             "type": "string"
           },
+          "usable_as_layer": {
+            "description": "Whether an effect that people build can show it: a node of the type effect.",
+            "title": "Usable as layer",
+            "type": "boolean"
+          },
           "usable_as_part": {
             "description": "Whether another effect can run it itself, as one of its parts.",
             "title": "Usable as part",
@@ -23750,6 +26065,7 @@
           "uses_rows",
           "parts",
           "usable_as_part",
+          "usable_as_layer",
           "advanced",
           "hidden"
         ],

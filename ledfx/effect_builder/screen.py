@@ -31,6 +31,7 @@ class Screen:
     """Stands in for a light of this shape, with the settings that a new one has."""
 
     def __init__(self, shape: Shape) -> None:
+        self.log_name = "(screen)"
         self.refresh_rate = SCREEN_FPS
         # Nothing says when a frame of it is due: it is drawn when somebody watches it.
         self.frame_at: float | None = None

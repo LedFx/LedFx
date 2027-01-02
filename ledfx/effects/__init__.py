@@ -61,6 +61,7 @@ class DummyEffect:
     is_active = _active
     NAME = name = ""
     logsec = None
+    left_out_a_frame = False
 
     def __init__(self, pixel_count):
         self.pixels = np.zeros((pixel_count, 3))
@@ -375,6 +376,8 @@ class Effect(BaseRegistry):
     _virtual: "Virtual | None" = None
     # It only runs: the virtual's stored effect is another one, or none.
     runs_unstored: bool = False
+    # Whether the last render only kept the frame before, as each takes too long.
+    left_out_a_frame: bool = False
     # Of PARTS, those for which somebody has said what is to be there, also nothing.
     chosen_places: Collection[str] = ()
 
@@ -530,10 +533,14 @@ class Effect(BaseRegistry):
     def get_combined_default_schema(cls) -> dict[str, object]:
         return dict(_default_settings(cls.config_model()))
 
-    def update_config(self, config, timeout: float = -1) -> bool:
+    def update_config(
+        self, config, timeout: float = -1, *, is_told: bool = True
+    ) -> bool:
         """Change some settings; the others stay. False, and nothing is changed, if
         the effect's lock isn't free within timeout seconds, as a frame that hangs
-        holds it. Without a timeout it waits for as long as that takes."""
+        holds it. Without a timeout it waits for as long as that takes. is_told:
+        whether it is an effect of the light itself, so that who follows the light
+        hears of it."""
         if isinstance(config, PluginConfig):
             config = config.as_dict()  # effects are created from a validated model
         sent = sorted(config)
@@ -578,7 +585,7 @@ class Effect(BaseRegistry):
             # Not the values: the address of an image can hold a login or token.
             _LOGGER.debug("Effect %s: changed %s", self.NAME, sent)
 
-            if self._virtual:
+            if self._virtual and is_told:
                 self._ledfx.events.fire_event(
                     EffectUpdatedEvent(self.id, self._virtual.id)
                 )
@@ -724,6 +731,14 @@ def without_missing_virtuals(
         if settings.get(name) and settings[name] not in virtual_ids
     }
     return config.with_values(**defaults) if defaults else config
+
+
+def is_usable_as_layer(effect: type[Effect]) -> bool:
+    """Whether an effect that people build can have this one of LedFx as a layer. Not one
+    that runs others itself, nor one that names a light: a built effect runs on any, so
+    that one could end up showing itself."""
+    names_a_light = fields_from_source(effect.config_model(), "virtuals")
+    return not (effect.PARTS or effect.ONLY_AS_PART or names_a_light)
 
 
 class EffectRegistry(RegistryLoader[Effect]):
@@ -890,6 +905,28 @@ class EffectRegistry(RegistryLoader[Effect]):
                 with_ids=first["msg"],
             ) from err
         return EffectPart(type=part.type, config=config.as_dict())
+
+    def ensure_usable_as_layer(self, type_id: str) -> None:
+        """Invalid for a type that is unknown, or can't be a layer of a built effect."""
+        if not self.knows(type_id):
+            raise Invalid(unknown_type("effect", type_id))
+        effect = self.get_class(type_id)
+        if type_id in self._saved_types or not is_usable_as_layer(effect):
+            raise Invalid(
+                Message(
+                    "effect_not_usable_as_layer",
+                    "The effect {effect} can't be a layer of another effect",
+                    effect=effect.NAME,
+                )
+            )
+
+    def settings_of_layer(
+        self, type_id: str, settings: Mapping[str, object]
+    ) -> PluginConfig:
+        """The settings of an effect of LedFx that a built one shows as a layer. Raises
+        as ensure_usable_as_layer does, and ValidationError for a bad setting."""
+        self.ensure_usable_as_layer(type_id)
+        return self.validate_config(type_id, settings)
 
     def new_part(self, part: EffectPart) -> Effect:
         """A new effect for a part. It isn't listed here as others are: it goes with

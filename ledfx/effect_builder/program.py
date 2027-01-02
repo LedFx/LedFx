@@ -9,17 +9,19 @@ that goes on with the same Memory.
 from __future__ import annotations
 
 import copy
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 
 import numpy as np
 
+from ledfx.configuration.fields import picture_settings
 from ledfx.effect_builder.description import Description, Node
 from ledfx.effect_builder.drawing import DRAWERS, Drawer
 from ledfx.effect_builder.follow import FollowedLevel, Response, Signals
 from ledfx.effect_builder.formula import Formula, Numbers
 from ledfx.effect_builder.frame import DARK, Floats, Grid, Image, Moment
 from ledfx.effect_builder.node_types import (
+    EffectParams,
     LayerParams,
     Params,
     PictureParams,
@@ -35,11 +37,20 @@ from ledfx.effect_builder.parameters import (
 )
 from ledfx.effect_builder.pictures import Pictures
 from ledfx.effect_builder.sources import SOURCES, SourceName
-from ledfx.palette import palette_ids_in
+from ledfx.images import is_url
+from ledfx.utils import builtin_src
 
 # In float32 the time of a whole day moves in steps of 8 ms, and what it moves
 # gets rough.
 TIME_STARTS_AGAIN_AFTER = 3600.0
+
+# The next picture of the effect of LedFx that a node shows, as large as the grid.
+DrawWholeEffect = Callable[[str], Image]
+
+
+def _black(_node_id: str) -> Image:
+    """A DrawWholeEffect for who runs none."""
+    return DARK
 
 
 class NodeFailed(Exception):
@@ -118,10 +129,17 @@ class Program:
     palette: Mapping[str, str]
     # The src of each picture that it draws.
     pictures: frozenset[str]
-    # The type of each node whose memory stays, also of a hidden one.
+    # The type of each node whose memory stays, also of a hidden one. An effect of LedFx
+    # keeps its own.
     kept: Mapping[str, str]
 
-    def draw(self, memory: Memory, passed: float, signals: Signals) -> Floats:
+    def draw(
+        self,
+        memory: Memory,
+        passed: float,
+        signals: Signals,
+        draw_whole_effect: DrawWholeEffect = _black,
+    ) -> Floats:
         """The next frame, passed seconds after the one before: rows, columns,
         and red, green and blue from 0 to 1. The array is the caller's."""
         seconds = (memory.seconds + passed) % TIME_STARTS_AGAIN_AFTER
@@ -143,14 +161,19 @@ class Program:
         )
         images: dict[str, Image] = {}
         for node in self.nodes:
-            drawer = drawers[node.id]
             inputs = {
                 name: images[used]
                 for name, used in node.inputs.items()
                 if used in images
             }
             try:
-                images[node.id] = drawer.draw(node.params, moment, inputs)
+                images[node.id] = (
+                    drawers[node.id].draw(node.params, moment, inputs)
+                    if not isinstance(node.params, EffectParams)
+                    else DARK
+                    if node.effect is None
+                    else draw_whole_effect(node.id)
+                )
             except Exception as error:
                 raise NodeFailed(node.id) from error
         # Only now, so that after a failure another program can draw this frame. A
@@ -242,18 +265,28 @@ def _new_hits(seen: Mapping[SourceName, int], signals: Signals) -> set[SourceNam
 # ---- compiling --------------------------------------------------------------
 
 
-def palette_ids(description: Description) -> set[str]:
-    """The saved colors and gradients that a description uses."""
-    return {
-        entry_id
-        for node in description.drawn_nodes
-        for entry_id in palette_ids_in(node.params).values()
-    }
-
-
 def picture_srcs(description: Description) -> set[str]:
-    """The pictures that a description uses, also in a node that isn't drawn."""
+    """The pictures that a description draws itself, also in a node that isn't drawn.
+    Its effects of LedFx read their own."""
     return _pictures_of(description.nodes)
+
+
+def all_pictures(description: Description) -> set[str]:
+    """picture_srcs, and the pictures of its effects of LedFx."""
+    in_effects = {
+        src
+        for node in description.nodes
+        if node.effect is not None
+        for name in picture_settings(type(node.effect.settings))
+        if (src := node.effect.settings.as_dict().get(name)) and isinstance(src, str)
+    }
+    return picture_srcs(description) | in_effects
+
+
+def pictures_to_have(description: Description) -> set[str]:
+    """Those of all_pictures that LedFx is to have: one from the web is on no list."""
+    with_builtin_names = map(builtin_src, all_pictures(description))
+    return {src for src in with_builtin_names if src and not is_url(src)}
 
 
 def _pictures_of(nodes: Iterable[Node]) -> set[str]:
@@ -294,7 +327,11 @@ def compile_program(
         hears_spectrum=any(node.type == "spectrum" for node in nodes),
         palette=dict(palette),
         pictures=frozenset(_pictures_of(nodes)),
-        kept={node.id: node.type for node in description.drawn_nodes},
+        kept={
+            node.id: node.type
+            for node in description.drawn_nodes
+            if node.type in DRAWERS
+        },
     )
 
 

@@ -262,7 +262,10 @@ and with many lights that costs more than the drawing.
   again after 2 s, then after twice as long each time it is still slow there,
   at most 10 minutes. It may have been slow only because two threads were
   drawing. A light that gets another effect is tried again at once. One that
-  stays too slow for its frame rate is named in a warning.
+  stays too slow for its frame rate is named in a warning. A light that draws only every
+  second frame (`ledfx/effect_builder/pace.py`) is late work sooner, from 80% of the time
+  of one frame on: that lane has pauses, so nothing else would show that the others wait.
+  What it leaves out isn't counted as a quick draw (`LeftOut`).
 - **Nor do several large ones.** Each may take less than 25 ms, and all of them
   together longer than a frame has. When the lights are still behind for half a second
   with two threads, or with one where two don't help or aren't possible, and frames begin
@@ -308,8 +311,8 @@ and with many lights that costs more than the drawing.
   all lights, a saved color. While an earlier frame of the light still hangs, a change
   waits only `HANG_AFTER_S` for the present one, or many changes would add up.
 - **What still waits for a frame that hangs**, and the loop with it: a new effect,
-  another draft and taking it off, when it is the draft that hangs; and what else
-  takes the light's or the effect's lock on the loop: new segments, another config, a
+  another draft, and taking off, changing or saving one, when it is the draft that hangs,
+  as an effect of LedFx in its layers may; and what else takes the light's or the effect's lock on the loop: new segments, another config, a
   flash and a color override. So does a change of a music effect that hangs as it
   hears the sound (`audio_data_updated`), not as it is drawn: no frame holds its lock
   then, and stopping it waits for that.
@@ -549,7 +552,9 @@ Take locks in this order, and never the other way round:
 3. `Effect.lock` (`ledfx/effects/__init__.py`). An effect that runs others as its
    parts (`ledfx/effects/parts.py`) takes its own first, then that of a part. The
    audio thread tells the parts themselves, and never takes the lock of the effect
-   that has them
+   that has them. An effect that people build runs the effects in its layers the same
+   way. Saving a draft takes the lock of the draft's effect first, then that of the
+   saved one, which isn't on a light yet, to hand them over
 4. `Device.lock` (`ledfx/devices/__init__.py`)
 5. a device's `device_lock`
 6. `SharedOutput._filling` (`ledfx/devices/shared_universes.py`), held while a device

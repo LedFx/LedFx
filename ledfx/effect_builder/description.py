@@ -6,7 +6,8 @@ document itself is kept as it was sent, so that a client gets back exactly what
 it wrote.
 """
 
-from collections.abc import Iterator, Mapping, Sequence
+import copy
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Annotated, Literal, Self, TypeVar
 
@@ -15,13 +16,15 @@ from pydantic import BaseModel, Field, ValidationError
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.effect_builder.node_types import (
     NODE_TYPES,
+    EffectParams,
     Inputs,
     NodeId,
     NodeType,
     Params,
+    SentEffect,
 )
 from ledfx.effect_builder.parameters import CLOSED, ByFormula, Follow
-from ledfx.errors import field_error
+from ledfx.errors import Invalid, field_error, unknown_type
 from ledfx.messages import Message, MessageValue
 from ledfx.palette import palette_ids_in
 
@@ -49,6 +52,9 @@ COMMON_SETTINGS = frozenset(
 Loc = tuple[str | int, ...]
 Document = Mapping[str, object]
 Model = TypeVar("Model", bound=BaseModel)
+# The settings of an effect of LedFx for a layer, checked, by its type and what was sent.
+# Raises Invalid for a type that can't be a layer, and ValidationError for a setting.
+SettingsOf = Callable[[str, Mapping[str, object]], PluginConfig]
 
 
 @dataclass(frozen=True)
@@ -80,12 +86,22 @@ class DescriptionRefused(ValueError):
 
 
 @dataclass(frozen=True)
+class WholeEffect:
+    """An effect of LedFx that a node shows, with every setting."""
+
+    type: str
+    settings: PluginConfig
+
+
+@dataclass(frozen=True)
 class Node:
     id: str
     type: str
     params: Params
     # The ids of the nodes it uses, by the name of the input.
     inputs: Mapping[str, str]
+    # Of a node that shows one.
+    effect: WholeEffect | None = None
 
 
 class Dial(BaseModel):
@@ -113,6 +129,11 @@ class Description:
     # The node whose image is the effect. None: the light is dark.
     output: str | None
     dials: tuple[Dial, ...]
+
+    @property
+    def whole_effects(self) -> dict[str, WholeEffect]:
+        """The effects of LedFx that it draws, by their nodes."""
+        return {node.id: node.effect for node in self.drawn_nodes if node.effect}
 
 
 class _Whole(BaseModel):
@@ -148,8 +169,14 @@ class _Reader:
     """Reads one document. Each step notes the problems it finds and goes on
     with what is left, so that all are found at once."""
 
-    def __init__(self, document: Document, context: Mapping[str, object] | None):
+    def __init__(
+        self,
+        document: Document,
+        settings_of: SettingsOf,
+        context: Mapping[str, object] | None,
+    ) -> None:
         self._document = document
+        self._settings_of = settings_of
         self._context = context
         self._problems: list[Problem] = []
         # Every id in the document, also of a node with problems.
@@ -234,7 +261,23 @@ class _Reader:
         used = _input_ids(inputs)
         self._inputs.setdefault(node.id, used)
         if params is not None:
-            self._nodes.setdefault(node.id, Node(node.id, node.type, params, used))
+            effect = self._whole_effect(params, (*at, "params", "effect"))
+            self._nodes.setdefault(
+                node.id, Node(node.id, node.type, params, used, effect)
+            )
+
+    def _whole_effect(self, params: Params, at: Loc) -> WholeEffect | None:
+        if not isinstance(params, EffectParams) or params.effect is None:
+            return None
+        sent = params.effect
+        try:
+            return WholeEffect(sent.type, self._settings_of(sent.type, sent.config))
+        except Invalid as error:
+            assert error.message is not None
+            self._note((*at, "type"), error.message)
+        except ValidationError as error:
+            self._problems += _problems_of(error, (*at, "config"))
+        return None
 
     # ---- between the nodes
 
@@ -337,7 +380,12 @@ class _Reader:
             self._note((*at, "param"), message)
             return
         value: object = getattr(node.params, dial.param)
-        if isinstance(value, ByFormula):
+        if isinstance(node.params, EffectParams):
+            message = Message(
+                "whole_effect_not_a_dial", "The effect of a layer can't be a dial"
+            )
+            self._note((*at, "param"), message)
+        elif isinstance(value, ByFormula):
             message = Message(
                 "formula_not_a_dial", "A setting with a formula can't be a dial"
             )
@@ -380,36 +428,60 @@ def _input_ids(inputs: Inputs) -> dict[str, str]:
     return {name: used for name, used in ids.items() if used is not None}
 
 
+def no_whole_effects(type_id: str, settings: Mapping[str, object]) -> PluginConfig:
+    """A SettingsOf for who has no effects at hand: none can be a layer."""
+    raise Invalid(unknown_type("effect", type_id))
+
+
 def read_description(
-    document: Document, context: Mapping[str, object] | None = None
+    document: Document,
+    settings_of: SettingsOf = no_whole_effects,
+    context: Mapping[str, object] | None = None,
 ) -> Description:
     """Check a document. Raises DescriptionRefused with every problem found, at
     most MAX_PROBLEMS.
 
-    context is that of a pydantic validation: with RUNTIME_CONTEXT
-    (ledfx.configuration.fields) the id of a saved color or gradient must be
-    one that exists."""
-    return _Reader(document, context).read()
+    settings_of checks the effects of LedFx in it: EffectRegistry.settings_of_layer, or
+    something stricter. context is that of a pydantic validation: with RUNTIME_CONTEXT
+    (ledfx.configuration.fields) the id of a saved color or gradient must be one that
+    exists."""
+    return _Reader(document, settings_of, context).read()
+
+
+def _palette_ids_of(node: Node) -> Iterator[str]:
+    yield from palette_ids_in(node.params).values()
+    if node.effect is not None:
+        yield from palette_ids_in(node.effect.settings).values()
+
+
+def palette_ids(description: Description) -> set[str]:
+    """The saved colors and gradients that a description uses."""
+    nodes = description.drawn_nodes
+    return {entry_id for node in nodes for entry_id in _palette_ids_of(node)}
 
 
 def has_palette_id(description: Description, palette_id: str) -> bool:
     """Whether any node, drawn or not, has this saved color or gradient."""
-    return any(
-        palette_id in palette_ids_in(node.params).values() for node in description.nodes
-    )
+    return any(palette_id in _palette_ids_of(node) for node in description.nodes)
 
 
 def with_palette_id_replaced(
-    description: Description, palette_id: str, value: str
+    description: Description, palette_id: str, value: str, settings_of: SettingsOf
 ) -> Description:
     """The description with value in each setting that has this saved color or
     gradient."""
-    used_by = {node.id: palette_ids_in(node.params) for node in description.nodes}
+    read = {node.id: node for node in description.nodes}
     nodes: list[object] = []
     for sent in _Whole.model_validate(description.document).nodes:
-        node = _AnyNode.model_validate(sent)
-        for name, used in used_by[node.id].items():
+        node = _AnyNode.model_validate(copy.deepcopy(sent))
+        for name, used in palette_ids_in(read[node.id].params).items():
             if used == palette_id:
                 node.params[name] = value
+        if (effect := read[node.id].effect) is not None:
+            shown = SentEffect.model_validate(node.params["effect"])
+            for name, used in palette_ids_in(effect.settings).items():
+                if used == palette_id:
+                    shown.config[name] = value
+            node.params["effect"] = shown.model_dump()
         nodes.append(node.model_dump(exclude_unset=True))
-    return read_description({**description.document, "nodes": nodes})
+    return read_description({**description.document, "nodes": nodes}, settings_of)

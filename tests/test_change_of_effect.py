@@ -148,6 +148,17 @@ def test_the_first_frame_shows_the_new_effect(room: DrawnRoom, strip: Virtual) -
     assert_mixes([next_frame()], GREEN, GREEN)
 
 
+def test_a_light_that_gets_dark_is_black_after_another_grouping(
+    room: DrawnRoom, strip: Virtual, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Its old effect is gone by then, and only a placeholder is left."""
+    room.core.virtuals.clear_effect(STRIP)
+    frames(room, strip, 3)
+    strip.replace_config(replace_model(strip.config, grouping=2))
+    assert np.all(np.array(frames(room, strip, 2)) == 0)
+    assert "frame render failed" not in caplog.text
+
+
 def test_the_old_effect_runs_until_the_end(room: DrawnRoom, strip: Virtual) -> None:
     old = strip.active_effect
     assert old is not None

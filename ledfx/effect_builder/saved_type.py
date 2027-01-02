@@ -19,10 +19,9 @@ from pydantic import (
 from typing_extensions import override
 
 from ledfx.configuration.plugin import PluginConfig
-from ledfx.effect_builder.description import Description
+from ledfx.effect_builder.description import Description, palette_ids
 from ledfx.effect_builder.dials import dial_fields, with_dials
 from ledfx.effect_builder.effect import BuiltEffect
-from ledfx.effect_builder.program import palette_ids
 from ledfx.effect_builder.version import version_of
 from ledfx.effects import Effect
 from ledfx.log_records import Named

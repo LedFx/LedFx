@@ -13,7 +13,7 @@ from ledfx.api.v2.models.plugins import MAX_PIXEL, MAX_ROWS
 from ledfx.drafts import Draft, DraftSound, LightLost, loc_of_node
 from ledfx.effect_builder.effect import Failure
 from ledfx.effect_builder.pace import Pace
-from ledfx.effect_builder.program import picture_srcs
+from ledfx.effect_builder.program import pictures_to_have
 from ledfx.effect_builder.screen import Shape
 from ledfx.messages import BadValue, Message
 
@@ -30,6 +30,7 @@ Lease = Annotated[float, Field(ge=5, le=300)]
 _SLOWED: dict[Pace, Literal["half_size", "half_rate"] | None] = {
     Pace.FULL: None,
     Pace.HALF_SIZE: "half_size",
+    Pace.EVERY_SECOND_FRAME: "half_rate",
     Pace.HALF_RATE: "half_rate",
 }
 
@@ -94,7 +95,13 @@ class EffectDraft(BaseModel):
     missing_pictures: MissingPictures
     slowed: Literal["half_size", "half_rate"] | None = Field(
         description="How it is drawn to stay within the time that its light has for a "
-        "frame: at half the width and height, and then only every second frame too"
+        "frame. half_size: at half the width and height. half_rate: only every second "
+        "frame, and also at half the size where that helps. It doesn't help a node of "
+        "the type effect"
+    )
+    slowest_node: str | None = Field(
+        description="The id of the node that takes the most time, while slowed isn't "
+        "null. Null too until that is known"
     )
     virtual_id: str | None = Field(description="The light that shows it")
     light_lost: LightLost | None = Field(
@@ -126,8 +133,9 @@ class EffectDraft(BaseModel):
             revision=draft.revision,
             running_revision=status.revision,
             problem=_problem_of(draft, status.failure),
-            missing_pictures=sorted(picture_srcs(draft.description) & missing),
+            missing_pictures=sorted(pictures_to_have(draft.description) & missing),
             slowed=_SLOWED[status.pace],
+            slowest_node=status.slowest_node,
             virtual_id=draft.virtual_id,
             light_lost=draft.light_lost,
             shape=EffectDraftShape.of(draft.shape) if draft.shape else None,

@@ -79,7 +79,7 @@ from ledfx.configuration.schema import (
 )
 from ledfx.devices import SETTINGS_IN_ORDER, Device
 from ledfx.effect_builder.saved_type import SavedEffect
-from ledfx.effects import Effect, EffectRegistry
+from ledfx.effects import Effect, EffectRegistry, is_usable_as_layer
 from ledfx.errors import NotFound
 from ledfx.hubs import HUB_KINDS
 from ledfx.integrations import Integration
@@ -485,6 +485,10 @@ class EffectSchema(_SettingsSchema):
     usable_as_part: bool = Field(
         description="Whether another effect can run it itself, as one of its parts."
     )
+    usable_as_layer: bool = Field(
+        description="Whether an effect that people build can show it: a node of the type "
+        "effect."
+    )
     advanced: list[str] = Field(
         description="Settings to show only on request. Ignore a name the effect "
         "doesn't have."
@@ -529,6 +533,8 @@ class EffectSchema(_SettingsSchema):
             uses_rows=effect.USES_ROWS,
             parts=[PartSchema.of(name, form) for name, form in effect.PARTS.items()],
             usable_as_part=not effect.PARTS,
+            usable_as_layer=is_usable_as_layer(effect)
+            and not issubclass(effect, SavedEffect),
             advanced=[*effect.ADVANCED_KEYS, *_advanced(effect.config_model())],
             hidden=_hidden_in(effect),
             schema=schema,

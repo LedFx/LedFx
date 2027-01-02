@@ -8,6 +8,7 @@ from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.message import as_params
 from ledfx.api.v2.core.problem import ProblemDetailError, validation_problem
 from ledfx.api.v2.core.router import Router
+from ledfx.api.v2.core.stored import validate_stored
 from ledfx.api.v2.models.effect_node_types import EffectNodeTypes, effect_node_types
 from ledfx.api.v2.models.effects import (
     AnyEffect,
@@ -21,7 +22,7 @@ from ledfx.api.v2.models.effects import (
     shown_change,
     shown_saved,
 )
-from ledfx.api.v2.models.plugins import TypeId
+from ledfx.api.v2.models.plugins import TypeId, effect_variant
 from ledfx.api.v2.models.schema_texts import (
     node_types_with_texts,
     recipe_with_texts,
@@ -30,12 +31,14 @@ from ledfx.api.v2.models.schema_texts import (
 from ledfx.api.v2.models.translations import LanguageTag
 from ledfx.api.v2.models.usage import Usage
 from ledfx.configuration.fields import RUNTIME_CONTEXT
+from ledfx.configuration.plugin import PluginConfig
 from ledfx.effect_builder.description import (
     Description,
     DescriptionRefused,
     read_description,
 )
 from ledfx.effect_builder.recipes import RECIPES
+from ledfx.effects import EffectRegistry
 from ledfx.errors import Invalid, ensure_writable
 from ledfx.messages import Message
 from ledfx.saved_effects import NOT_CHANGEABLE
@@ -47,8 +50,15 @@ MAX_DEFINITION_BYTES = 64 * 1024
 _IN_BODY = ("body", "definition")
 
 
-def checked(definition: Mapping[str, object]) -> Description:
+def checked(definition: Mapping[str, object], effects: EffectRegistry) -> Description:
     """A definition from a request. All that is wrong with it is one 422."""
+
+    def settings_of_layer(type_id: str, settings: Mapping[str, object]) -> PluginConfig:
+        """As strict as for an effect on a virtual: PUT /virtuals/…/effect."""
+        effects.ensure_usable_as_layer(type_id)
+        validate_stored(effect_variant(type_id, effects), settings, RUNTIME_CONTEXT)
+        return effects.settings_of_layer(type_id, settings)
+
     if len(json.dumps(definition).encode()) > MAX_DEFINITION_BYTES:
         raise Invalid(
             Message(
@@ -59,7 +69,7 @@ def checked(definition: Mapping[str, object]) -> Description:
             loc=_IN_BODY,
         )
     try:
-        return read_description(definition, RUNTIME_CONTEXT)
+        return read_description(definition, settings_of_layer, RUNTIME_CONTEXT)
     except DescriptionRefused as refused:
         raise validation_problem(
             [
@@ -130,15 +140,15 @@ async def create_effect(body: EffectBody, ledfx: LedFxDep) -> AnySavedEffect:
     doesn't have is no problem: missing_pictures names it.
     """
     ensure_writable(ledfx)  # safe mode answers before a 422
-    description = checked(body.definition)
+    description = checked(body.definition, ledfx.effects)
     entry = ledfx.saved_effects.create(body.name, description)
     return shown_saved(entry, await ledfx.pictures.missing(entry.pictures))
 
 
 @router.post("/effects/validate", status=204)
-async def validate_effect(body: DefinitionToCheck) -> None:
+async def validate_effect(body: DefinitionToCheck, ledfx: LedFxDep) -> None:
     """Check a definition without saving it: 204, or a 422 as when saving."""
-    checked(body.definition)
+    checked(body.definition, ledfx.effects)
 
 
 @router.get("/effects/{effect_id}")
@@ -186,7 +196,7 @@ async def replace_effect(
     change = ledfx.saved_effects.update(
         effect_id,
         name=body.name,
-        description=checked(body.definition) if is_new else None,
+        description=checked(body.definition, ledfx.effects) if is_new else None,
     )
     return shown_change(change, await ledfx.pictures.missing(change.entry.pictures))
 
