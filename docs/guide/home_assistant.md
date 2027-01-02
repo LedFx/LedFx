@@ -149,7 +149,7 @@ Home Assistant now has a device called **LedFx**, with:
 ### With either
 
 A light running the **Blender** effect appears as one light, with the three effects that it
-[mixes](effects.md#mix-effects-with-the-blender). A light that it shows as **Another light** appears
+[mixes](effects.md#mix-two-effects). A light that it shows as **Another light** appears
 too.
 
 When **Send to the lights** is off, all lights stay dark, because LedFx keeps sending black. To let

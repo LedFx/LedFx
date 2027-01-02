@@ -19,8 +19,10 @@
 		onchoose: (type: string) => void;
 		/** Comes after the running one, for the keyboard. */
 		next?: Snippet;
+		/** An effect that isn't offered any more, and what leads on from there whoever searches for it. */
+		replaced?: { effect: EffectType; by: Snippet };
 	}
-	let { effects, current, starting, onchoose, next }: Props = $props();
+	let { effects, current, starting, onchoose, next, replaced }: Props = $props();
 
 	let search = $state('');
 	let only = $state<string>();
@@ -32,6 +34,12 @@
 		field?.focus();
 	}
 
+	const isReplacedFound = $derived(
+		!!replaced &&
+			!only &&
+			search.trim() !== '' &&
+			isFound(search, replaced.effect.name, ...replaced.effect.searchWords)
+	);
 	const categories = $derived([...new Set(effects.map(({ category }) => category))].toSorted());
 	/** By what people call it too. Those with such a name come first. */
 	const found = $derived(
@@ -66,6 +74,7 @@
 </div>
 
 <div class="grid gap-6">
+	{#if isReplacedFound}{@render replaced?.by()}{/if}
 	{#each sections as section (section.category)}
 		<section aria-label={section.category}>
 			<h3 class="mb-2 text-sm text-muted-foreground">{section.category}</h3>
@@ -93,11 +102,13 @@
 			</div>
 		</section>
 	{:else}
-		<NoMatch
-			text={only
-				? m.effect_picker_none_of({ category: only, search })
-				: m.effect_picker_none({ search })}
-			{showAll}
-		/>
+		{#if !isReplacedFound}
+			<NoMatch
+				text={only
+					? m.effect_picker_none_of({ category: only, search })
+					: m.effect_picker_none({ search })}
+				{showAll}
+			/>
+		{/if}
 	{/each}
 </div>

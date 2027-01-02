@@ -208,6 +208,37 @@ test('a Blender with something that can’t be a layer says so', async ({ page, 
 	expect(await faults(page)).toEqual([]);
 });
 
+test('only a light that runs a Blender offers it, and a search leads on', async ({
+	page,
+	request
+}) => {
+	await run(request, PANEL, 'rainbow');
+	await page.goto(`/#/lights/${PANEL}`);
+	const offered = (type: string) =>
+		page.getByRole('button', { name: typeName('effect', type), exact: true });
+	const search = page.getByRole('searchbox', { name: m.effect_picker_search() });
+	await expect(offered('plasma2d')).toBeVisible();
+	await expect(offered('blender')).toBeHidden();
+
+	const recipes: { id: string; name: string }[] = await read(request, '/api/v2/effect-recipes');
+	const { name } = recipes.find(({ id }) => id === 'blend-two-effects')!;
+	await search.fill('blender');
+	await page.getByRole('button').filter({ hasText: name }).click();
+	await expect(settings(page).getByRole('heading', { name, exact: true })).toBeVisible();
+	const { type } = await effectOf(request, PANEL);
+	expect(await read(request, `/api/v2/effects/${type}`)).toMatchObject({ name });
+	expect(await faults(page)).toEqual([]);
+
+	// Whoever tries another one can go back to the Blender.
+	await blend(request);
+	await search.fill('');
+	await expect(offered('blender')).toBeVisible();
+	await run(request, PANEL, 'rainbow');
+	await expect(offered('rainbow')).toHaveAttribute('aria-pressed', 'true');
+	await expect(offered('blender')).toBeVisible();
+	expect(await request.delete(`/api/v2/effects/${type}`)).toBeOK();
+});
+
 test('a part of a Blender can show another light', async ({ page, request }) => {
 	await blend(request);
 	await page.goto(`/#/lights/${PANEL}`);
