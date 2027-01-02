@@ -31,6 +31,7 @@ from tests.test_utilities.clock import HandClock
 from tests.test_utilities.controlled_core import PAD_SET, controlled_core
 from tests.test_utilities.sentences import key_of, refused_with
 from tests.test_utilities.virtuals_core import (
+    cfg,
     deliver_events,
     enter_safe_mode,
 )
@@ -214,6 +215,34 @@ async def test_a_fader_that_moves_much_leaves_time_to_draw(
     work = [task for task in asyncio.all_tasks() if task is not asyncio.current_task()]
     await asyncio.gather(*work)
     assert waited == [pytest.approx(0.02 * controls.WAIT_PER_STEP)]
+
+
+async def test_faders_that_move_together_take_one_step(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As with a cue: what LedFx spends on them doesn't grow with how many there are."""
+    monkeypatch.setattr(controls, "FADER_PAUSE", 10.0)
+    ledfx.virtuals.set_effect(BIRD, "scan", cfg({}))
+    patch = MagicMock(wraps=ledfx.virtuals.patch_effect)
+    monkeypatch.setattr(ledfx.virtuals, "patch_effect", patch)
+    for name, action in (("/1", SPEED), ("/2", COUNT), ("/light", ALL_LIGHTS)):
+        set_up(ledfx, name, action)
+
+    def move(name: str, value: float) -> None:
+        ledfx.controls.heard(osc_key(name), value, last=None, source=PHONE)
+
+    for value in (0.1, 0.5, 1.0):
+        move("/1", value)
+        move("/2", value)
+    await until(lambda: bool(patch.call_args_list))
+    patch.assert_called_once()
+    assert ledfx.virtuals.get(BIRD).running_effect.config.speed == 100
+
+    # The sliders wait now, and the brightness doesn't wait for them.
+    move("/1", 0.0)
+    move("/light", 0.25)
+    await until(lambda: ledfx.config.global_brightness == 0.25)
+    patch.assert_called_once()
 
 
 # ---- what is stored ----

@@ -5,7 +5,7 @@ ledfx.controls keeps an Action for each button or fader that somebody set up, an
 here when it is used. The managers do the work, and say why they can't."""
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import (
@@ -225,37 +225,42 @@ class Result(NamedTuple):
 DONE, NOT_NOW = Result(Outcome.DONE), Result(Outcome.NOT_NOW)
 
 
-def failed(action: Action, error: Exception) -> Result:
-    """What came of an action that raised error. Call it while that is handled."""
+def failed(error: Exception, *, doing: str) -> Result:
+    """What came of an action that raised error. Call it while that is handled. doing:
+    the type of the action, for the log."""
     if isinstance(error, LedFxError):
         return Result(Outcome.FAILED, error.told)
-    _LOGGER.exception("A button or a fader failed: %s", action.type)
+    _LOGGER.exception("A button or a fader failed: %s", doing)
     told = Message("control_action_failed", "An error in LedFx. Its log says more.")
     return Result(Outcome.FAILED, told)
 
 
-class Fader:
-    """A fader, and all that it moves."""
+class FaderMove(NamedTuple):
+    """Where a fader is now, and what follows it."""
 
-    def __init__(self, ledfx: "LedFxCore", actions: Sequence[FaderAction]) -> None:
-        self._ledfx = ledfx
-        self._actions = actions
+    share: float  # from 0 to 1
+    actions: Sequence[FaderAction]
 
-    def move(self, share: float) -> list[Result]:
-        """What came of each action. share is from 0 to 1. Saves nothing when all is so
-        already: some programs send a fader all the time."""
-        sliders = [one for one in self._actions if isinstance(one, EffectSlider)]
-        try:
-            ensure_writable(self._ledfx)
-            moved = _move_sliders(self._ledfx, sliders, share)
-        except Exception as error:  # noqa: BLE001 - failed logs it
-            return [failed(action, error) for action in self._actions]
+
+def move_faders(
+    ledfx: "LedFxCore", moves: Sequence[FaderMove]
+) -> list[dict[FaderAction, Result]]:
+    """What came of each action of each fader. A light changes once for all of them, as
+    each change takes time. Of two faders that move the same, the last one counts. Saves
+    nothing when all is so already: some programs send a fader all the time."""
+    try:
+        ensure_writable(ledfx)
+        results = _move_sliders(ledfx, moves)
+    except Exception as error:  # noqa: BLE001 - failed logs it
         return [
-            moved[action]
-            if isinstance(action, EffectSlider)
-            else _set_brightness(self._ledfx, action, share)
-            for action in self._actions
+            {one: failed(error, doing=one.type) for one in move.actions}
+            for move in moves
         ]
+    for move, came in zip(moves, results, strict=True):
+        for action in move.actions:
+            if isinstance(action, Brightness):
+                came[action] = _set_brightness(ledfx, action, move.share)
+    return results
 
 
 def _set_brightness(ledfx: "LedFxCore", action: Brightness, share: float) -> Result:
@@ -269,39 +274,51 @@ def _set_brightness(ledfx: "LedFxCore", action: Brightness, share: float) -> Res
             config = replace_model(virtual.config, max_brightness=share)
             ledfx.virtuals.patch(virtual.id, VirtualChanges(config=config))
     except Exception as error:  # noqa: BLE001 - failed logs it
-        return failed(action, error)
+        return failed(error, doing=action.type)
     return DONE
 
 
 def _move_sliders(
-    ledfx: "LedFxCore", sliders: Sequence[EffectSlider], share: float
-) -> dict[EffectSlider, Result]:
-    results: dict[EffectSlider, Result] = {}
-    if not sliders:
+    ledfx: "LedFxCore", moves: Sequence[FaderMove]
+) -> list[dict[FaderAction, Result]]:
+    results: list[dict[FaderAction, Result]] = [{} for _ in moves]
+    sliders = [
+        [one for one in move.actions if isinstance(one, EffectSlider)] for move in moves
+    ]
+    if not any(sliders):
         return results
     for virtual in list(ledfx.virtuals.values()):
         effect = virtual.running_effect
         if effect is None:
             continue
-        values: dict[EffectSlider, float] = {}
-        for slider in sliders:
-            if (
-                slider.virtual_id in (None, virtual.id)
+        settings: dict[str, float] = {}
+        # Where the result goes of what moves it.
+        movers: list[tuple[dict[FaderAction, Result], EffectSlider]] = []
+        for move, of_fader, came in zip(moves, sliders, results, strict=True):
+            values = {
+                slider: value
+                for slider in of_fader
+                if slider.virtual_id in (None, virtual.id)
                 and slider.effect_type in (None, effect.type)
-                and (value := _value_of(slider, type(effect), share)) is not None
-            ):
-                values[slider] = value
-        going_first = _going_first(list(values))
-        for slider, value in values.items():
-            if slider not in going_first:
-                results.setdefault(slider, NOT_NOW)
-            elif results.get(slider) != DONE:
-                results[slider] = _set_slider(ledfx, virtual, effect, slider, value)
-            else:
-                _set_slider(ledfx, virtual, effect, slider, value)
-    for slider in sliders:
-        if slider not in results:
-            results[slider] = _why_nothing_moved(ledfx, slider)
+                and (value := _value_of(slider, type(effect), move.share)) is not None
+            }
+            going_first = _going_first(list(values))
+            for slider, value in values.items():
+                if slider in going_first:
+                    settings[slider.setting] = value
+                    movers.append((came, slider))
+                else:
+                    came.setdefault(slider, NOT_NOW)
+        if not movers:
+            continue
+        result = _set_sliders(ledfx, virtual, effect, settings)
+        for came, slider in movers:
+            if came.get(slider) != DONE:
+                came[slider] = result
+    for of_fader, came in zip(sliders, results, strict=True):
+        for slider in of_fader:
+            if slider not in came:
+                came[slider] = _why_nothing_moved(ledfx, slider)
     return results
 
 
@@ -346,20 +363,18 @@ def _value_of(
     return value_at(effect_class.config_model().model_fields[slider.setting], place)
 
 
-def _set_slider(
-    ledfx: "LedFxCore",
-    virtual: Virtual,
-    effect: Effect,
-    slider: EffectSlider,
-    value: float,
+def _set_sliders(
+    ledfx: "LedFxCore", virtual: Virtual, effect: Effect, settings: Mapping[str, float]
 ) -> Result:
-    if getattr(effect.stored_config, slider.setting) == value:
+    now = effect.stored_config
+    new = {key: value for key, value in settings.items() if getattr(now, key) != value}
+    if not new:
         return DONE
-    change = PluginConfig.model_validate({slider.setting: value})
     try:
+        change = PluginConfig.model_validate(new)
         ledfx.virtuals.patch_effect(virtual.id, change, type_id=effect.type)
     except Exception as error:  # noqa: BLE001 - failed logs it
-        return failed(slider, error)
+        return failed(error, doing="effect_slider")
     return DONE
 
 

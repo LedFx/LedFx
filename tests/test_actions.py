@@ -14,8 +14,8 @@ from ledfx.actions import (
     Button,
     ButtonAction,
     EffectSlider,
-    Fader,
     FaderAction,
+    FaderMove,
     LightsOff,
     NextScene,
     Outcome,
@@ -25,6 +25,7 @@ from ledfx.actions import (
     StartPlaylist,
     StartScene,
     StopPlaylist,
+    move_faders,
 )
 from ledfx.configuration.fields import VirtualId
 from ledfx.effects import Effect
@@ -43,7 +44,9 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
 
 
 def move(ledfx: MagicMock, share: float, *actions: FaderAction) -> list[Result]:
-    return Fader(ledfx, actions).move(share)
+    """What one fader does, at share of its way."""
+    (came,) = move_faders(ledfx, [FaderMove(share, actions)])
+    return [came[action] for action in actions]
 
 
 def slider(
@@ -444,6 +447,24 @@ def test_two_settings_of_all_lights_go_together(ledfx: MagicMock) -> None:
     start(ledfx, BIRD, "scan")
     both = [slider(setting, virtual_id=None) for setting in ("speed", "count")]
     assert outcomes(move(ledfx, 1.0, *both)) == [Outcome.DONE, Outcome.DONE]
+
+
+def test_a_light_changes_once_for_all_faders(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    start(ledfx, BIRD, "scan")
+    patch = MagicMock(wraps=ledfx.virtuals.patch_effect)
+    monkeypatch.setattr(ledfx.virtuals, "patch_effect", patch)
+    speed, count, gone = slider("speed"), slider("count"), slider("frequency")
+    faders = [(speed, 0.0), (count, 1.0), (speed, 1.0), (gone, 1.0)]
+    came = move_faders(ledfx, [FaderMove(share, [one]) for one, share in faders])
+    assert [result.outcome for each in came for result in each.values()] == [
+        *[Outcome.DONE] * 3,
+        Outcome.FAILED,
+    ]
+    patch.assert_called_once()
+    assert setting_of(ledfx, BIRD, "speed") == 100  # the last one counts
+    assert setting_of(ledfx, BIRD, "count") == 10
 
 
 def test_what_fails_leaves_the_others_alone(ledfx: MagicMock) -> None:

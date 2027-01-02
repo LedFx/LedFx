@@ -9,7 +9,7 @@ one light and the blur of another, or one setting with Smoke and another with Fi
 import asyncio
 import logging
 import time
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import TYPE_CHECKING, Literal, NamedTuple
 
 from pydantic import ValidationError
@@ -18,12 +18,13 @@ from ledfx.actions import (
     Brightness,
     Button,
     EffectSlider,
-    Fader,
     FaderAction,
+    FaderMove,
     Outcome,
     Result,
     StartScene,
     failed,
+    move_faders,
 )
 from ledfx.controls.mappings import (
     ControlKey,
@@ -44,12 +45,11 @@ _LOGGER = logging.getLogger(__name__)
 
 PRESS_PAUSE = 1 / 10  # seconds from one press of a button to the next
 FADER_PAUSE = 1 / 30  # the same for a fader, and for a light that follows a button
-# A fader that moves many lights may not keep LedFx from drawing them: after each step,
-# it waits this many times as long as the step took. 60 lights still get 16 steps a
-# second, and 20 get 27.
-WAIT_PER_STEP = 4
+# Faders that move many lights may not keep LedFx from drawing them: after each step,
+# they wait this many times as long as the step took.
+WAIT_PER_STEP = 3
 
-_Wanted = float | Literal["press", "let_go"]
+_Press = Literal["press", "let_go"]
 # Of several, the first of these says what came of the fader.
 _TELLS_MOST = (
     Outcome.DONE,
@@ -79,21 +79,70 @@ class ControlState(NamedTuple):
 _NOT_SET_UP = ControlState(Result(Outcome.NOT_SET_UP), ())
 
 
-class _Control:
-    """A button or a fader. It does one thing at a time, and then waits a moment."""
+class _Faders:
+    """Moves the faders, all of them in one step, and then waits a moment: what LedFx
+    spends on them doesn't grow with how many somebody moves. The newest place of each
+    counts. kind: what it moves, as the brightness doesn't wait for slower sliders."""
 
-    def __init__(self, ledfx: "LedFxCore", rows: Sequence[_Row]) -> None:
+    def __init__(self, ledfx: "LedFxCore", kind: type[FaderAction]) -> None:
         self._ledfx = ledfx
+        self._kind = kind
+        self._wanted: dict[_Control, float] = {}
+        self._task: asyncio.Task[None] | None = None
+
+    def is_working(self) -> bool:
+        return self._task is not None
+
+    def move(self, fader: "_Control", share: float) -> None:
+        if not any(isinstance(action, self._kind) for action in fader.actions):
+            return
+        self._wanted.pop(fader, None)  # of two that move the same, the last one counts
+        self._wanted[fader] = share
+        if self._task is None:
+            self._task = self._ledfx.loop.create_task(self._work())
+
+    def forget(self, fader: "_Control") -> None:
+        self._wanted.pop(fader, None)
+
+    async def _work(self) -> None:
+        while self._wanted:
+            began = time.perf_counter()
+            self._step()
+            took = time.perf_counter() - began
+            await asyncio.sleep(max(FADER_PAUSE, took * WAIT_PER_STEP))
+        self._task = None
+
+    def _step(self) -> None:
+        wanted = self._wanted.copy()
+        self._wanted.clear()
+        moves = [
+            FaderMove(
+                share, [one for one in fader.actions if isinstance(one, self._kind)]
+            )
+            for fader, share in wanted.items()
+        ]
+        for fader, came in zip(wanted, move_faders(self._ledfx, moves), strict=True):
+            fader.take_results(came)
+
+
+class _Control:
+    """A button or a fader. A button does one thing at a time, and then waits a moment."""
+
+    def __init__(
+        self, ledfx: "LedFxCore", rows: Sequence[_Row], faders: Sequence[_Faders]
+    ) -> None:
+        self._ledfx = ledfx
+        self._faders = faders
         self.rows = rows
         # Which integration heard it last.
         self.source: str | None = None
         self._active = [row for row in rows if row.mapping.active]
-        fader_actions = [
+        # Empty for a button.
+        self.actions = [
             row.mapping.action
             for row in self._active
             if isinstance(row.mapping.action, FaderAction)
         ]
-        self._fader = Fader(ledfx, fader_actions) if fader_actions else None
         self._button: Button | None = None
         if self._active and not isinstance(
             action := self._active[0].mapping.action, FaderAction
@@ -105,7 +154,7 @@ class _Control:
         )
         self._is_held = False  # and something follows it
         self._task: asyncio.Task[None] | None = None
-        self._next: _Wanted | None = None
+        self._next: _Press | None = None
 
     def is_working(self) -> bool:
         return self._task is not None
@@ -119,9 +168,11 @@ class _Control:
 
     def take(self, value: float | None, last: float | None) -> None:
         """See Controls.heard."""
-        if self._fader is not None:
+        if self.actions:
             if value is not None and value != last:
-                self._want(self.rows[0].mapping.control.share_at(value))
+                share = self.rows[0].mapping.control.share_at(value)
+                for faders in self._faders:
+                    faders.move(self, share)
         elif self._button is None:
             return  # switched off
         elif value == 0:
@@ -130,30 +181,22 @@ class _Control:
         elif value is None or not last:
             self._want("press")
 
-    def _want(self, wanted: _Wanted) -> None:
+    def _want(self, wanted: _Press) -> None:
         if self._task is None:
             self._task = self._ledfx.loop.create_task(self._work(wanted))
-        elif self._follows or self._fader is not None:
+        elif self._follows:
             self._next = wanted  # the newest counts
         # Else it is at work on the last press.
 
-    async def _work(self, wanted: _Wanted | None) -> None:
-        pause = PRESS_PAUSE if self._button and not self._follows else FADER_PAUSE
+    async def _work(self, wanted: _Press | None) -> None:
+        pause = FADER_PAUSE if self._follows else PRESS_PAUSE
         while wanted is not None:
-            began = time.perf_counter()
             await self._do(wanted)
-            took = time.perf_counter() - began if self._fader is not None else 0.0
-            await asyncio.sleep(max(pause, took * WAIT_PER_STEP))
+            await asyncio.sleep(pause)
             wanted, self._next = self._next, None
         self._task = None
 
-    async def _do(self, wanted: _Wanted) -> None:
-        if isinstance(wanted, float):
-            assert self._fader is not None
-            results = self._fader.move(wanted)
-            for row, result in zip(self._active, results, strict=True):
-                row.result = result
-            return
+    async def _do(self, wanted: _Press) -> None:
         assert self._button is not None
         (row,) = self._active
         try:
@@ -162,10 +205,14 @@ class _Control:
                 return
             await self._button.press()
         except Exception as error:  # noqa: BLE001 - failed logs it
-            row.result = failed(row.mapping.action, error)
+            row.result = failed(error, doing=row.mapping.action.type)
         else:
             self._is_held = self._follows
             row.result = Result(Outcome.DONE)
+
+    def take_results(self, came: Mapping[FaderAction, Result]) -> None:
+        for row, action in zip(self._active, self.actions, strict=True):
+            row.result = came.get(action, row.result)
 
     def let_go(self) -> None:
         self._is_held = False
@@ -178,6 +225,8 @@ class _Control:
             self._task.cancel()
             self._task = None
         self._next = None
+        for faders in self._faders:
+            faders.forget(self)
         if self._is_held:
             self.let_go()
 
@@ -190,6 +239,7 @@ class Controls:
         self._rows: list[_Row] = []
         self._not_read: list[dict[str, object]] = []
         self._controls: dict[ControlKey, _Control] = {}
+        self._faders = _Faders(ledfx, EffectSlider), _Faders(ledfx, Brightness)
         for stored in ledfx.config.control_mappings:
             try:
                 mapping = ControlMapping.model_validate(stored)
@@ -320,7 +370,7 @@ class Controls:
         if (control := self._controls.pop(key, None)) is not None:
             control.end()
         if rows := self._of(key):
-            self._controls[key] = _Control(self._ledfx, rows)
+            self._controls[key] = _Control(self._ledfx, rows, self._faders)
 
     def _tell(self, mapping_id: str, change: ResourceChange) -> None:
         self._ledfx.events.fire_event(
@@ -379,7 +429,8 @@ class Controls:
 
     def is_working(self) -> bool:
         """Whether something is still being done."""
-        return any(control.is_working() for control in self._controls.values())
+        at_work = (*self._faders, *self._controls.values())
+        return any(one.is_working() for one in at_work)
 
 
 def _what_moves(action: FaderAction) -> tuple[object, ...]:
