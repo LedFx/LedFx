@@ -340,7 +340,14 @@
 		class="sticky top-0 z-10 -mx-4 grid grid-cols-1 gap-2 border-b bg-background px-4 pt-1 pb-3 md:mx-0 md:px-0"
 	>
 		{@render preview()}
-		<DraftBar draft={shownDraft} {onotherlight} {onputback} {onshow} {ontestbeat} />
+		<DraftBar
+			draft={shownDraft}
+			layers={[...names.values()]}
+			{onotherlight}
+			{onputback}
+			{onshow}
+			{ontestbeat}
+		/>
 		{#if first}
 			<Button
 				variant="ghost"
