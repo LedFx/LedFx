@@ -418,6 +418,13 @@ class LayerParams(Params):
     invert_mask: bool = Field(
         False, title="Invert the mask", description="Shows where the mask is dark"
     )
+    mask_cutoff: Annotated[float, share(0.01, varies=Varies.NEVER)] = Field(
+        1.0,
+        title="Cut-off of the mask",
+        description="At 100%, the layer fades with the brightness of the mask. Below "
+        "that, each spot either shows or doesn't, and the lower you set it, the "
+        "brighter the mask has to be",
+    )
     hidden: bool = Field(False, title="Hidden", description="Leaves this layer out")
 
 

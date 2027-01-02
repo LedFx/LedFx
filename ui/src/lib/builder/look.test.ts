@@ -236,10 +236,12 @@ test('other dials stay, and a new value leaves the dial', () => {
 
 test('takes the values that its dials have on a light', () => {
 	const mode = { key: waves.key, part: 'layer', name: 'mode' as 'opacity' } as const;
-	const dials = savedDial(savedDial(open, opacity, 'Strength'), mode, 'Mix');
-	const next = withDials(dials, { width: 0.9, strength: 0.5, mix: 'add', gone: 1 });
+	const cutoff = { key: waves.key, part: 'layer', name: 'mask_cutoff' as 'opacity' } as const;
+	const mixing = savedDial(savedDial(open, opacity, 'Strength'), mode, 'Mix');
+	const dials = savedDial(mixing, cutoff, 'Edge');
+	const next = withDials(dials, { width: 0.9, strength: 0.5, mix: 'add', edge: 0.4, gone: 1 });
 	expect(widthOf(next)).toBe(0.9);
-	expect(next.layers[0]).toMatchObject({ opacity: 0.5, mode: 'add' });
+	expect(next.layers[0]).toMatchObject({ opacity: 0.5, mode: 'add', maskCutoff: 0.4 });
 	expect(next.dials).toBe(dials.dials);
 	expect(withDials(dials, {})).toBe(dials);
 	const ends = savedDial(follow(look, width, 'bass', 0, 1), width, 'Most', 'to');

@@ -424,7 +424,13 @@ def test_what_a_layer_leaves_out() -> None:
         _node("a"), _node("b", "layer", inputs={"image": "a"}), output="b"
     )
     _image, layer = read_description(document).drawn_nodes
-    left_out = {"mode": "normal", "opacity": 1, "invert_mask": False, "hidden": False}
+    left_out = {
+        "mode": "normal",
+        "opacity": 1,
+        "invert_mask": False,
+        "mask_cutoff": 1,
+        "hidden": False,
+    }
     assert layer.params.model_dump() == left_out
     schemas = _schemas()
     assert {name: schemas[f"layer.{name}"]["default"] for name in left_out} == left_out

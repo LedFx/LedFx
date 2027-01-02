@@ -44,6 +44,8 @@ export interface Layer {
 	/** 0 to 1. */
 	readonly opacity?: number | Follow | Formula;
 	readonly invertMask?: boolean;
+	/** Above 0, to 1. Below 1 a spot of the mask is either on or off. */
+	readonly maskCutoff?: number;
 	readonly hidden?: boolean;
 	readonly mask?: Mask;
 }
@@ -52,6 +54,7 @@ export const LAYER_DEFAULTS = {
 	mode: 'normal',
 	opacity: 1,
 	invertMask: false,
+	maskCutoff: 1,
 	hidden: false
 } as const;
 
@@ -451,6 +454,8 @@ export function setPlain(look: Look, place: Place, value: Plain): Look {
 	if (part === 'layer' && name === 'mode') return setMode(look, key, value as string);
 	if (part === 'layer' && name === 'hidden') return setHidden(look, key, !!value);
 	if (part === 'layer' && name === 'invert_mask') return setInvertMask(look, key, !!value);
+	if (part === 'layer' && name === 'mask_cutoff')
+		return setMix(look, key, 'maskCutoff', value as number);
 	return setParam(look, place, value);
 }
 

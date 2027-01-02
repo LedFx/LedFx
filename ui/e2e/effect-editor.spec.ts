@@ -36,6 +36,7 @@ const WAVES = ledfxTexts.schemas_node_waves_name;
 const SPARKS = ledfxTexts.schemas_node_sparks_name;
 const WIDTH = ledfxTexts.schemas_node_waves_width_title;
 const COLORS = ledfxTexts.schemas_node_waves_gradient_title;
+const CUTOFF = ledfxTexts.schemas_mask_cutoff_title;
 
 let mine: string;
 /** What the saved effect calls its layer, its speed and where that is set on a light. */
@@ -179,6 +180,41 @@ test('an effect is made from nothing, and nothing is saved before it has a name'
 	await expect(
 		page.getByText(m.effect_editor_unsaved_back({ name: m.effect_editor_new() }))
 	).toBeHidden();
+});
+
+test('a mask gets hard edges, and a light can set where they are', async ({ page, request }) => {
+	await page.goto(`/#/effect-editor/${SHELF}`);
+	await page.getByRole('button', { name: m.layer_list_add() }).click();
+	await page.getByRole('menuitem', { name: WAVES }).click();
+	const settings = page.getByRole('region', { name: m.editor_layout_settings({ name: WAVES }) });
+	const cutoff = settings.locator('[data-field="mask_cutoff"]').getByRole('spinbutton');
+	const button = page.getByRole('button', { name: m.editor_layout_dials() });
+	const dialog = page.getByRole('dialog', { name: m.dial_picker_title() });
+	const choice = dialog.getByRole('checkbox', { name: new RegExp(`^${CUTOFF}`) });
+	await expect(cutoff).toBeHidden();
+	await button.click();
+	await expect(dialog).toBeVisible();
+	await expect(choice).toBeHidden();
+	await page.keyboard.press('Escape');
+
+	await settings.getByRole('combobox', { name: m.layer_settings_mask() }).click();
+	await page.getByRole('option', { name: ledfxTexts.schemas_node_shape_name }).click();
+	await cutoff.fill('40');
+	await cutoff.press('Tab');
+	await button.click();
+	await choice.click();
+	await dialog.getByRole('button', { name: m.action_done() }).click();
+	await page.getByRole('button', { name: m.draft_bar_show({ light: 'Shelf strip' }) }).click();
+	await expect(page.getByText(m.draft_bar_on({ light: 'Shelf strip' }))).toBeVisible();
+	await page.getByRole('button', { name: m.action_save(), exact: true }).click();
+	await page.getByRole('dialog').getByRole('button', { name: m.action_save() }).click();
+	await expect(page).toHaveURL(new RegExp(`lights/${SHELF}`));
+
+	const made = (await light(request, SHELF)).effect!.type;
+	expect((await saved(request, made)).layer).toMatchObject({ mask_cutoff: 0.4 });
+	const { definition } = await read(request, `/api/v2/effects/${made}`);
+	const dial = page.locator(`[data-field="${definition.dials[0].id}"]`);
+	await expect(dial.getByRole('spinbutton')).toHaveValue('40');
 });
 
 test('chooses which settings every light offers', async ({ page, request }) => {

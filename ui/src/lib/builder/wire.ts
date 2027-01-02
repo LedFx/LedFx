@@ -97,7 +97,7 @@ export function toDefinition({ layers, dials, kept }: Look): Definition {
 	const nodes: Node[] = [];
 	let below: string | undefined;
 	for (const layer of layers.toReversed()) {
-		const { key, type, name, params, mask, mode, opacity, invertMask, hidden } = layer;
+		const { key, type, name, params, mask, mode, opacity, invertMask, maskCutoff, hidden } = layer;
 		nodes.push(node(key, type, name, {}, writeParams(params)));
 		if (mask) nodes.push(node(mask.key, mask.type, mask.name, {}, writeParams(mask.params)));
 		const inputs = given({ below, image: key, mask: mask?.key });
@@ -105,6 +105,7 @@ export function toDefinition({ layers, dials, kept }: Look): Definition {
 			mode,
 			opacity: opacity === undefined ? undefined : writeParam(opacity),
 			invert_mask: invertMask,
+			mask_cutoff: maskCutoff,
 			hidden
 		});
 		nodes.push(node(layer.node, 'layer', layer.nodeName, inputs, mix));
@@ -207,7 +208,10 @@ function read({ nodes, output, dials }: Definition, name: string): Look {
 		const { below, image, mask } = mix.inputs ?? {};
 		const generator = take(image, false);
 		const masking = mask === undefined ? undefined : take(mask, false);
-		const { mode, opacity, invert_mask, hidden } = (mix.params ?? {}) as Record<string, unknown>;
+		const { mode, opacity, invert_mask, mask_cutoff, hidden } = (mix.params ?? {}) as Record<
+			string,
+			unknown
+		>;
 		layers.push(
 			given({
 				key: generator.id,
@@ -219,6 +223,7 @@ function read({ nodes, output, dials }: Definition, name: string): Look {
 				mode: optional<string>(mode, 'string'),
 				opacity: readOpacity(opacity),
 				invertMask: optional<boolean>(invert_mask, 'boolean'),
+				maskCutoff: optional<number>(mask_cutoff, 'number'),
 				hidden: optional<boolean>(hidden, 'boolean'),
 				mask:
 					masking &&

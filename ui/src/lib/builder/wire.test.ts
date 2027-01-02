@@ -94,6 +94,7 @@ const unchanged: [string, () => Definition][] = [
 			document.nodes[4]!.params = {
 				opacity: { formula: 'bass', value: 0.7 },
 				invert_mask: true,
+				mask_cutoff: 0.4,
 				hidden: false
 			};
 			document.dials = [{ id: 'w', node: 'wave', param: 'brightness', part: 'from' }];
@@ -227,6 +228,7 @@ test('says where LedFx refused', () => {
 			at('nodes', 2, 'params', 'size'),
 			at('nodes', 4, 'params', 'opacity', 'formula', 6),
 			at('nodes', 4, 'params', 'invert_mask'),
+			at('nodes', 4, 'params', 'mask_cutoff'),
 			at('nodes', 1, 'params', 'brightness', 'rise_ms'),
 			at('nodes', 4, 'inputs', 'below'),
 			at('nodes', 0, 'type'),
@@ -239,6 +241,7 @@ test('says where LedFx refused', () => {
 		{ key: 'wave', part: 'mask', name: 'size' },
 		{ key: 'wave', part: 'layer', name: 'opacity', field: 'formula', position: 6 },
 		{ key: 'wave', part: 'layer', name: 'invertMask' },
+		{ key: 'wave', part: 'layer', name: 'mask_cutoff' },
 		{ key: 'wave', part: 'params', name: 'brightness', field: 'riseMs' },
 		{ key: 'wave', part: 'layer' },
 		{ key: 'blue', part: 'params' },

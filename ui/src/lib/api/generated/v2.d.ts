@@ -15152,6 +15152,11 @@ export interface components {
              */
             invert_mask?: boolean;
             /**
+             * Cut-off of the mask
+             * @description At 100%, the layer fades with the brightness of the mask. Below that, each spot either shows or doesn't, and the lower you set it, the brighter the mask has to be
+             */
+            mask_cutoff?: number;
+            /**
              * Mix
              * @description How it mixes with what is below
              * @enum {string}
@@ -15175,6 +15180,11 @@ export interface components {
              * @description Shows where the mask is dark
              */
             invert_mask?: boolean;
+            /**
+             * Cut-off of the mask
+             * @description At 100%, the layer fades with the brightness of the mask. Below that, each spot either shows or doesn't, and the lower you set it, the brighter the mask has to be
+             */
+            mask_cutoff?: number;
             /**
              * Mix
              * @description How it mixes with what is below

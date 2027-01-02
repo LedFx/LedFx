@@ -26,9 +26,13 @@
 		const value = valueAt(layer, place.part, field.key);
 		return value !== undefined && looks.isFormula(value);
 	};
-	/** A layer's switch and the side of its mask are in the list of layers, unless the effect opens them. */
-	const isOffered = ({ place }: Setting) =>
-		place.part !== 'layer' || !['hidden', 'invert_mask'].includes(place.name);
+	/**
+	 * A layer's switch and the side of its mask are in the list of layers, unless the effect opens
+	 * them. A cut-off does nothing without a mask.
+	 */
+	const isOffered = ({ layer, place, field }: Setting) =>
+		place.part !== 'layer' ||
+		(field.key === 'mask_cutoff' ? !!layer.mask : !['hidden', 'invert_mask'].includes(field.key));
 	const items = $derived(
 		settings
 			.filter((each) => looks.hasDial(look, each.place) || (isOffered(each) && !hasFormula(each)))
