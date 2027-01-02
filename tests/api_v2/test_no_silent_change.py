@@ -122,6 +122,7 @@ NO_NOTICE = frozenset(
         "/effects/{effect_id}/usage",  # the same
         "/config/export",  # it holds everything
         "/system/support-package",  # the same, and the log
+        "/control-mappings/outcomes",  # many times a second
         "/control-mappings/{control_mapping_id}",  # the list has it
         "/devices/{device_id}/removal",  # it follows the device and the virtuals
         "/effects/{effect_id}/presets/{preset_id}",  # the notice has the type

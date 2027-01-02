@@ -875,7 +875,7 @@ Behaviour worth knowing:
 - The scene, playlist, pad, light or effect of a new `action` must be there. If it is deleted
   later, the mapping stays and does nothing until you give it another.
 - `GET /control-mappings/outcomes` says what each mapping did last, over OSC and DMX alike
-  (`outcome`). `GET …/osc` says it of each message that came, set up or not.
+  (`outcome`). No notice tells of a change, so read it again. `GET …/osc` says it of each message that came, set up or not.
   `not_now` is one for another effect than the one that runs, one for a setting
   that this effect doesn't have, one that another mapping of the same fader goes before, or a
   channel of DMX for a light that keeps DMX off. `failed` has a `why`, and `not_now` has
