@@ -142,8 +142,8 @@ _EXTENSIONS: list[Router] = []
 
 
 def register(router: Router) -> None:
-    """Add a router from outside ledfx.api.v2.routes; call before the app is
-    built (HttpServer.start)."""
+    """Add a router from outside ledfx.api.v2.routes; call before LedFx
+    builds the API (HttpServer.build_api_v2), such as when its module is imported."""
     _EXTENSIONS.append(router)
 
 

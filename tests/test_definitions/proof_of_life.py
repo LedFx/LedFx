@@ -78,7 +78,7 @@ proof_of_life_tests = {
         expected_return_code=200,
         expected_response_keys=["playlists"],
     ),
-    # v2 is mounted by HttpServer.start(); clients detect it by this route.
+    # v2 is mounted by HttpServer.build_api_v2(); clients detect it by this route.
     "v2_system": APITestCase(
         execution_order=11,
         method="GET",

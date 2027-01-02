@@ -70,7 +70,7 @@ class ApiDocument:
 
 def mount_v2(app: web.Application, ledfx: "LedFxCore | None") -> None:
     """Bind every router and add its routes under /api/v2. Call before the
-    app is frozen (HttpServer.start), after the plugin registries load.
+    app is frozen (HttpServer.start) and after the plugin registries load.
     ledfx is None only for building the spec (--dump-openapi): no handler runs."""
     # Imported here: they import V2_PREFIX from this module.
     from ledfx.api.v2.core.asyncapi import build_asyncapi

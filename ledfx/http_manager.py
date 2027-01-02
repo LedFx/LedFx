@@ -83,12 +83,14 @@ class HttpServer:
         self.api.register_routes(self.app)
         add_web_page(self.app)
 
+    def build_api_v2(self) -> None:
+        """Add API v2. Call it once before start(), and after the plugin registries
+        load, which is after this server is built (core.py)."""
+        mount_v2(self.app, self._ledfx)
+
     async def start(self, ssl_certs: tuple[str, str] | None = None) -> bool:
         """Returns whether LedFx has its port. Without it, LedFx stops."""
-        # v2 binds its routes here, not in __init__: the plugin registries
-        # load after this server is built (core.py), and the app freezes in
-        # AppRunner.setup().
-        mount_v2(self.app, self._ledfx)
+        # Nothing can be added to the app from here on.
         runner = web.AppRunner(self.app)
         self.runner = runner
         await runner.setup()
