@@ -129,6 +129,7 @@ SWITCH_INTERVAL_S = 0.001
 # the light makes up MADE_UP_AT_MOST_S.
 WORKS_FOR_S = 0.001
 DRAWS_FOR_S = 0.001
+ENDED_LATE_S = 0.005  # after one that took this long it only works
 # How long after a draw that raised it is due again.
 AFTER_AN_ERROR_S = 0.1
 # A lane is behind while it never has longer than this to wait (a light that
@@ -487,16 +488,19 @@ class Drawing:
         SWITCH_INTERVAL_S later. So while the caller computes, the lights hardly move.
         Here it sleeps in between: that holds the loop up too, so a change that needn't
         be one awaits something instead. While the drawing has no time to spare, a sleep
-        ends late. So it sleeps no longer in all than it has worked."""
+        ends late. So it sleeps no longer in all than it has worked, and no more after
+        one that ended much too late."""
         began = works_since = time.perf_counter()
-        slept = 0.0
+        slept = last_sleep = 0.0
         for one in each:
             now = time.perf_counter()
             worked = now - began - slept
-            if now - works_since >= WORKS_FOR_S and slept <= worked and self._entries:
+            may_sleep = last_sleep < ENDED_LATE_S and slept <= worked
+            if now - works_since >= WORKS_FOR_S and may_sleep and self._entries:
                 time.sleep(DRAWS_FOR_S)
                 works_since = time.perf_counter()
-                slept += works_since - now
+                last_sleep = works_since - now
+                slept += last_sleep
             yield one
 
     def has_run_for(self, drawn: Drawn) -> float:

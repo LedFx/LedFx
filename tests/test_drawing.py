@@ -25,6 +25,7 @@ from ledfx.drawing import (
     AFTER_AN_ERROR_S,
     BACK_APART_S,
     DRAWS_FOR_S,
+    ENDED_LATE_S,
     ERROR_LOG_INTERVAL_S,
     HANG_AFTER_S,
     LOOK_AGAIN_AFTER_S,
@@ -1437,7 +1438,7 @@ def test_a_change_of_many_sleeps_no_longer_than_it_works(
     def sleep(_seconds: float) -> None:
         nonlocal slept
         slept += 1
-        clock.now += 5 * WORKS_FOR_S
+        clock.now += 4 * WORKS_FOR_S
 
     monkeypatch.setattr(
         drawing, "time", SimpleNamespace(perf_counter=clock, sleep=sleep)
@@ -1447,6 +1448,25 @@ def test_a_change_of_many_sleeps_no_longer_than_it_works(
     worked = 20 * WORKS_FOR_S
     assert slept > 1
     assert clock.now - began <= 2 * worked + 5 * WORKS_FOR_S
+
+
+def test_a_change_of_many_sleeps_no_more_after_one_that_ended_late(
+    real: Drawing, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Then the lights have no time to spare, and sleeps would only hold LedFx up."""
+    real.add(Drawn("light", lambda: WAIT_S))
+    clock = HandClock()
+    slept_for = [DRAWS_FOR_S, 2 * ENDED_LATE_S]
+
+    def sleep(_seconds: float) -> None:
+        clock.now += slept_for.pop(0)
+
+    monkeypatch.setattr(
+        drawing, "time", SimpleNamespace(perf_counter=clock, sleep=sleep)
+    )
+    for _ in real.in_turns(range(100)):
+        clock.now += WORKS_FOR_S
+    assert slept_for == []
 
 
 # ---- a computer that has run out of resources
