@@ -1,6 +1,6 @@
 # A plan for LedFx's source folders
 
-This is the plan for [#3870](https://github.com/LedFx/LedFx/issues/3870). It is agreed, and nothing has moved yet. The numbers are from main at `9f9d41515`, 1 January 2027. #4010 came into main after that, and its two files for `ledfx/network/` are added by hand.
+This is the plan for [#3870](https://github.com/LedFx/LedFx/issues/3870). It is agreed, and nothing has moved yet. The numbers are from main at `9f9d41515`, 1 January 2027. #4010 and #4020 came into main after that. Their files are added by hand: two for `ledfx/network/`, and `silence_feed.py` for `ledfx/audio/`.
 
 ## In short
 
@@ -107,10 +107,10 @@ ledfx/api/v2/routes/ (36)
     migration_report now_playing pad_sets pairing playlist_player playlists presets scenes
     schemas sendspin_servers snapcast_servers song_moments system translations virtual_effect
     virtual_tools virtuals websocket
-ledfx/audio/ (16)
+ledfx/audio/ (17)
     +audio_devices +audio_inputs +audio_service +flac +network_audio_servers +pipewire_route
-    +pipewire_watch +portaudio_retry +sendspin_servers +signals +snapcast_servers +song_parts
-    +sound_watch +spectrum +stall_watch +web_audio
+    +pipewire_watch +portaudio_retry +sendspin_servers +signals +silence_feed
+    +snapcast_servers +song_parts +sound_watch +spectrum +stall_watch +web_audio
 ledfx/audio/sendspin/ (6)
     +config +connection +discovery +identity +playback +stream
 ledfx/audio/snapcast/ (3)
@@ -319,7 +319,7 @@ Neither moves a file.
 
 | | Pull request | Why now |
 |---|---|---|
-| A, #4036 | `test: keep new files out of ledfx/ itself`. A list of today's files there. Only `registry.py` and `environment.py` may still join it | Otherwise the folder goes on growing. `osc_connections.py` and `osc_messages.py` came in with #4010. They are on the list, and move with 1 |
+| A, #4036 | `test: keep new files out of ledfx/ itself`. A list of today's files there. Only `registry.py` and `environment.py` may still join it | Otherwise the folder goes on growing. `osc_connections.py` and `osc_messages.py` came in with #4010, and `silence_feed.py` with #4020. They are on the list, and move with 1 and 11 |
 | B, #4037 | `refactor: find LedFx's own folder in one way`. `installation.py` and `web_page.py` ask for the folder of the package, not for their own. `check_update.py` takes `update_source.json` from where the installed app has it. The example of a logger in API v2's document becomes `ledfx.core`, and two descriptions in `configuration/models.py` no longer name a module. `ui/api/schemas.json` is made again | These are the places where a move would change what LedFx does or what its API says |
 
 B changes one example in the document for API v2, and two descriptions in the schemas. Nothing else in the plan changes what the API says.
@@ -340,7 +340,7 @@ Each is made by the script. "Touches" counts all files of the pull request, most
 | 8 | `pictures` | 5 | 65 | low | |
 | 9 | `presets`, drafts and saved effects | 7 | 69 | low | A path filter in `ci.yml` |
 | 10 | `scenes` | 6 | 123 | low | After #3836, which renames `venues.py`. Path filters in `ci.yml` |
-| 11 | `audio` | 27 | 142 | medium | The smoke test names a module of Sendspin |
+| 11 | `audio` | 28 | 142, and those of #4020 | medium | The smoke test names a module of Sendspin |
 | 12 | `drawing` and `virtuals` | 12 | 176 | medium | After #3687, #3754, #3755 and #3868. Path filters in `ci.yml` |
 
 **Why `updates` is the risky one.** A mistake there only shows when somebody updates:

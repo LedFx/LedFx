@@ -44,7 +44,7 @@ Read before you change these parts:
 - The event loop, threads, locks, or blocking work: [threading_model.md](docs/developer/threading_model.md)
 - API v2 and its committed OpenAPI spec: [developer.md](docs/developer/developer.md#the-v2-openapi-spec) and [api_v2.md](docs/api_v2.md)
 
-The `tests/test_*_boundary.py` tests keep the parts of LedFx apart. They say which code may write the config, start effects or use the core. If one fails, ask the manager that owns the state instead.
+The `tests/test_*_boundary.py` tests keep the parts of LedFx apart. They say which code may write the config, start effects or use the core. If one fails, ask the manager that owns the state instead. A new file goes into the folder of its topic, not into `ledfx/` itself: `tests/test_folder_boundary.py`.
 
 ## Effect Pattern
 

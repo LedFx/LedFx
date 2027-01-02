@@ -1,5 +1,6 @@
 """The shared base of the boundary ratchets: test_config_boundary,
-test_effect_boundary, test_plugin_host_boundary and test_device_core_boundary.
+test_effect_boundary, test_plugin_host_boundary, test_device_core_boundary and
+test_folder_boundary.
 
 A ratchet walks the AST of LedFx's source and counts rule violations per
 file as ``path:rule`` -> count. The allowlist file of a ratchet that has
