@@ -828,9 +828,16 @@ Behaviour worth knowing:
   times a second: `subscribe_dmx` over the websocket follows it.
 - A control mapping says what a button or a fader (`control`) does (`action`). Its
   `control` is an OSC message (`{"type": "osc", "message": "/1/fader1"}`) or a channel of
-  DMX (`{"type": "dmx", "universe": 0, "channel": 5}`). It names no integration: it is for
-  each OSC control or DMX input that hears it, and stays when you delete that.
-  `subscribe_controls` over the websocket finds the one that somebody uses.
+  DMX (`{"type": "dmx", "universe": 0, "channel": 5}`). Its `protocol` says what the DMX comes
+  over, as each has universes of its own: for now that is `artnet`, and you can leave it out.
+  A `control` names no integration: it is for each OSC control or DMX input that hears it, and
+  stays when you delete that.
+- `subscribe_controls` over the websocket finds the button or the fader that somebody uses. What
+  runs on a desk can look like a hand, so show people what was found, with its value, before you
+  set it up. When somebody moves another channel later, a message names that one instead, until
+  you close the subscription. LedFx learns all the time what moves by itself on a desk. When it
+  has heard the desk for only a few seconds, it waits for some more before it names a channel, and
+  then it errs more often.
 - For a button, the action is `start_scene`, `start_playlist`, `next_scene`,
   `stop_playlist`, `lights_off` or `press_pad`. A button has one mapping. `lights_off`
   and `press_pad` have `when_pressed`: `switch` changes it with each press, and `follow`
@@ -857,12 +864,16 @@ Behaviour worth knowing:
 - A channel of DMX goes from 0 to 255. As a button, it is pressed at 128 and more, and let
   go at 96 and less. Every change of it counts, whether a hand, a cue or a chase makes it.
   What comes first after a silence of the desk (`stale_timeout` of the DMX input) is no
-  change: it says where the faders are. A virtual or a set of pads with `dmx_paused` is
-  left out, but for the brightness of all lights, scenes, playlists and `lights_off`.
+  change: it says where the faders are. So for a program that sends DMX only when something
+  changes, set `stale_timeout` to 0, or LedFx takes each first move after a silence for that.
+  And a desk that restarts within that time does move the lights. A virtual or a set of pads
+  with `dmx_paused` is left out, but for the brightness of all lights, scenes, playlists and
+  `lights_off`.
 - The scene, playlist, pad, light or effect of a new `action` must be there. If it is deleted
-  later, the mapping stays and does nothing until you give it another. `GET …/osc` says
-  of each message what came of it (`outcome`), and in `mappings` what each of its mappings
-  did. `not_now` is one for another effect than the one that runs, one for a setting
+  later, the mapping stays and does nothing until you give it another.
+- `GET /control-mappings/outcomes` says what each mapping did last, over OSC and DMX alike
+  (`outcome`). `GET …/osc` says it of each message that came, set up or not.
+  `not_now` is one for another effect than the one that runs, one for a setting
   that this effect doesn't have, one that another mapping of the same fader goes before, or a
   channel of DMX for a light that keeps DMX off. `failed` has a `why`, and `not_now` has
   one when no effect has the setting.

@@ -2958,7 +2958,18 @@
                 "type": "object"
               },
               {
-                "$ref": "#/components/schemas/DmxControl"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DmxControl"
+                  }
+                ],
+                "required": [
+                  "type",
+                  "universe",
+                  "channel",
+                  "protocol"
+                ],
+                "type": "object"
               }
             ],
             "title": "Control"
@@ -8237,13 +8248,19 @@
         "type": "object"
       },
       "DmxControl": {
-        "description": "A button or a fader that is a channel of DMX, wherever that comes from.",
+        "description": "A button or a fader that is a channel of DMX.",
         "properties": {
           "channel": {
             "maximum": 512,
             "minimum": 1,
             "title": "Channel",
             "type": "integer"
+          },
+          "protocol": {
+            "const": "artnet",
+            "description": "What it comes over. Each has universes of its own",
+            "title": "Protocol",
+            "type": "string"
           },
           "type": {
             "const": "dmx",
@@ -8252,7 +8269,7 @@
           },
           "universe": {
             "description": "Its number, as a DMX input shows it. Some programs count from 1 what others count from 0",
-            "maximum": 63999,
+            "maximum": 32767,
             "minimum": 0,
             "title": "Universe",
             "type": "integer"
@@ -48313,6 +48330,61 @@
           }
         },
         "summary": "Have a button or a fader do something.",
+        "tags": [
+          "control-mappings"
+        ]
+      }
+    },
+    "/api/v2/control-mappings/outcomes": {
+      "get": {
+        "description": "It begins anew when LedFx starts, and when somebody changes the mapping.",
+        "operationId": "list_outcomes_of_control_mappings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MappingDid"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List what each mapping did last, whatever its button or fader sends.",
         "tags": [
           "control-mappings"
         ]

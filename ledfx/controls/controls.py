@@ -27,7 +27,7 @@ from ledfx.actions import (
     failed,
     move_faders,
 )
-from ledfx.controls.finding import ControlFinder, Tell
+from ledfx.controls.finding import ControlFinder, Tell, Universe
 from ledfx.controls.mappings import (
     Control,
     ControlKey,
@@ -35,6 +35,7 @@ from ledfx.controls.mappings import (
     ControlMappingSettings,
     DmxControl,
     DmxKey,
+    OscKey,
     Press,
 )
 from ledfx.errors import InUse, Invalid, NotFound, ensure_writable
@@ -256,7 +257,7 @@ class Controls:
         self._not_read: list[dict[str, object]] = []
         self._controls: dict[ControlKey, _Control] = {}
         self._faders = _Faders(ledfx, EffectSlider), _Faders(ledfx, Brightness)
-        self._dmx_channels: dict[int, list[int]] = {}
+        self._dmx_channels: dict[str, dict[int, list[int]]] = {}
         self._finders: list[ControlFinder] = []
         for stored in ledfx.config.control_mappings:
             try:
@@ -397,7 +398,8 @@ class Controls:
         self._dmx_channels = {}
         for key in self._controls:
             if isinstance(key, DmxKey):
-                self._dmx_channels.setdefault(key.universe, []).append(key.channel)
+                universes = self._dmx_channels.setdefault(key.protocol, {})
+                universes.setdefault(key.universe, []).append(key.channel)
 
     def _tell(self, mapping_id: str, change: ResourceChange) -> None:
         self._ledfx.events.fire_event(
@@ -446,9 +448,9 @@ class Controls:
 
     # ---- what comes ----
 
-    def dmx_channels(self) -> Mapping[int, Collection[int]]:
+    def dmx_channels(self, protocol: str) -> Mapping[int, Collection[int]]:
         """The channels that something is set up for, by universe."""
-        return self._dmx_channels
+        return self._dmx_channels.get(protocol, {})
 
     def heard(
         self,
@@ -464,12 +466,20 @@ class Controls:
         None when that was a while ago. quiet_for: how many seconds it had sent nothing
         before. source: a name for where it comes from, as silent gets it."""
         assert_loop_thread(self._ledfx.loop)
-        for finder in self._finders:
-            finder.heard(key, value, last=last, quiet_for=quiet_for, source=source)
+        if isinstance(key, OscKey):
+            for finder in self._finders:
+                finder.heard(key, value, quiet_for=quiet_for, source=source)
         control = self._controls.get(key)
         if control is not None:
             control.source = source
             control.take(value, last)
+
+    def desk_sent(self, source: str, universe: Universe, *, went_far: bool) -> None:
+        """A desk sends something else than before, set up or not, for whoever looks for
+        a fader. went_far: as Moves.add says."""
+        assert_loop_thread(self._ledfx.loop)
+        for finder in self._finders:
+            finder.desk_sent(source, universe, went_far=went_far)
 
     def stands_at(self, key: ControlKey, value: float) -> None:
         """Where a button or a fader is after a silence. That is no move, but a button
@@ -491,9 +501,10 @@ class Controls:
 
     def find(self, tell: Tell) -> Callable[[], None]:
         """Find the button or the fader that somebody uses from now on, and tell of it
-        and of all that it sends. Call what comes back to end that."""
+        and of all that it sends. On a desk, another one can take its place later. Call
+        what comes back to end that."""
         assert_loop_thread(self._ledfx.loop)
-        finder = ControlFinder(self._ledfx.loop, tell)
+        finder = ControlFinder(self._ledfx.loop, tell, self.is_set_up)
         self._finders.append(finder)
 
         def end() -> None:
@@ -508,6 +519,10 @@ class Controls:
 
     def is_set_up(self, key: ControlKey) -> bool:
         return key in self._controls
+
+    def results(self) -> list[tuple[str, Result]]:
+        """What each mapping did last, with its id."""
+        return [(row.mapping.id, row.result) for row in self._rows]
 
     def state(self, key: ControlKey) -> ControlState:
         control = self._controls.get(key)

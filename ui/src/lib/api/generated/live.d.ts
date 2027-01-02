@@ -134,7 +134,7 @@ export interface components {
              * @constant
              */
             type: "control_in_use";
-            /** @description Null while several channels of a desk move at the same time, as with a chase or a fade: LedFx can't tell then which one somebody moves */
+            /** @description Null when so much moves on a desk, as with a chase that has just begun, that LedFx can't tell which channel somebody moves. A later message can name another one than this */
             used: components["schemas"]["UsedControl"] | null;
         };
         /**
@@ -199,11 +199,18 @@ export interface components {
         };
         /**
          * DmxControl
-         * @description A button or a fader that is a channel of DMX, wherever that comes from.
+         * @description A button or a fader that is a channel of DMX.
          */
         DmxControl: {
             /** Channel */
             channel: number;
+            /**
+             * Protocol
+             * @description What it comes over. Each has universes of its own
+             * @default artnet
+             * @constant
+             */
+            protocol?: "artnet";
             /**
              * Type
              * @constant
@@ -852,9 +859,14 @@ export interface components {
          * @description Find the button or the fader that somebody uses from now on.
          *
          *     Nothing comes until somebody uses one, over OSC or on a lighting desk. Then LedFx
-         *     tells of that one only, whenever it sends something else. Subscribe again to find
-         *     another. What sends by itself is left out: OSC messages that came in the 2 seconds
-         *     before, and channels of a desk that don't stand still.
+         *     tells of that one, whenever it sends something else. What sends by itself is left
+         *     out: OSC messages that came in the 2 seconds before, and channels of a desk that go
+         *     on moving as they did until now.
+         *
+         *     What runs on a desk can still look like a hand. So show people what was found before
+         *     you set it up, and go on reading: when somebody moves another channel later, or
+         *     something that sends OSC, a message names that one instead. One that sends OSC stays.
+         *     Close the subscription to end the search, and subscribe again to find another.
          */
         SubscribeControls: {
             /**

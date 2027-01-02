@@ -405,6 +405,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/control-mappings/outcomes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what each mapping did last, whatever its button or fader sends.
+         * @description It begins anew when LedFx starts, and when somebody changes the mapping.
+         */
+        get: operations["list_outcomes_of_control_mappings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/control-mappings/{control_mapping_id}": {
         parameters: {
             query?: never;
@@ -8118,11 +8138,17 @@ export interface components {
         };
         /**
          * DmxControl
-         * @description A button or a fader that is a channel of DMX, wherever that comes from.
+         * @description A button or a fader that is a channel of DMX.
          */
         DmxControl: {
             /** Channel */
             channel: number;
+            /**
+             * Protocol
+             * @description What it comes over. Each has universes of its own
+             * @constant
+             */
+            protocol?: "artnet";
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -24882,6 +24908,53 @@ export interface operations {
             };
             /** @description Unsupported Media Type */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_outcomes_of_control_mappings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MappingDid"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

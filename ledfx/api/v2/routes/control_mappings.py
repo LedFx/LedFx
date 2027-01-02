@@ -14,7 +14,7 @@ from ledfx.actions import (
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.partial import Partial
 from ledfx.api.v2.core.router import Router
-from ledfx.api.v2.models.control_mappings import ControlMappingBody
+from ledfx.api.v2.models.control_mappings import ControlMappingBody, MappingDid
 from ledfx.api.v2.models.ids import ControlMappingIdParam
 from ledfx.controls.mappings import ControlMapping
 from ledfx.errors import Invalid, UnknownId, ensure_writable, unknown_type
@@ -84,6 +84,15 @@ async def create_control_mapping(
     ensure_writable(ledfx)  # safe mode answers before a 422
     _check_target(ledfx, body.action)
     return ledfx.controls.create(body)
+
+
+@router.get("/control-mappings/outcomes")
+async def list_outcomes_of_control_mappings(ledfx: LedFxDep) -> list[MappingDid]:
+    """List what each mapping did last, whatever its button or fader sends.
+
+    It begins anew when LedFx starts, and when somebody changes the mapping.
+    """
+    return [MappingDid.of(*one) for one in ledfx.controls.results()]
 
 
 @router.get("/control-mappings/{control_mapping_id}")

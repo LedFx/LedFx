@@ -101,6 +101,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "moved_by_dmx",
         "naming_scene",
         "naming_virtuals",
+        "results",
         "state",
     },
     OSCControl: {

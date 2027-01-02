@@ -1,13 +1,15 @@
 """Which button or fader somebody uses, among all that programs and desks send."""
 
+import math
 import time
 from collections.abc import Callable
 from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.controls.finding import ControlFinder, LooksLike, Used
+from ledfx.controls.finding import ControlFinder, LooksLike, Universe, Used
 from ledfx.controls.mappings import ControlKey, DmxKey, OscKey
+from ledfx.controls.moves import CHANNELS, Moves
 from tests.test_utilities.fake_loop import FakeLoop
 
 NEVER = float("inf")
@@ -15,32 +17,53 @@ TICK = 1 / 40  # a desk sends that often
 
 
 class Desk:
-    """All channels at 0, and a finder that hears them."""
+    """One universe, all channels at 0. LedFx hears it all the time, and looks for a fader
+    from look on."""
 
     def __init__(self) -> None:
         self.loop = FakeLoop()
         self.told: list[Used | None] = []
+        self.set_up: set[ControlKey] = set()
+        self.finder: ControlFinder | None = None
+        self.values = bytearray(CHANNELS)
+        self.moves = Moves(bytes(self.values), self.loop.time())
+
+    def look(self) -> None:
         finder_loop: MagicMock = self.loop  # type: ignore[assignment]
-        self.finder = ControlFinder(finder_loop, self.told.append)
-        self.values: dict[int, int] = {}
+        self.finder = ControlFinder(
+            finder_loop, self.told.append, self.set_up.__contains__
+        )
 
     def set(self, **channels: int) -> None:
         """Some channels at once, as c5=255."""
         for name, value in channels.items():
-            channel = int(name.removeprefix("c"))
-            last = self.values.get(channel, 0)
-            self.values[channel] = value
-            if value != last:
-                self.finder.heard(
-                    DmxKey(0, channel), value, last=last, quiet_for=0.0, source="desk"
-                )
+            self.values[int(name.removeprefix("c")) - 1] = value
+        went_far = self.moves.add(bytes(self.values), self.loop.time())
+        if self.finder is not None:
+            universe = Universe("artnet", 0, self.moves)
+            self.finder.desk_sent("desk", universe, went_far=went_far)
 
     def slide(self, channel: int, *, to: int, seconds: float) -> None:
-        begin = self.values.get(channel, 0)
+        begin = self.values[channel - 1]
         steps = max(1, round(seconds / TICK))
         for step in range(1, steps + 1):
             self.loop.advance(TICK)
             self.set(**{f"c{channel}": begin + (to - begin) * step // steps})
+
+    def run(
+        self,
+        program: Callable[[float], dict[str, int]],
+        seconds: float,
+        hand: Callable[[float], int] | None = None,
+    ) -> None:
+        """A program goes on for so long. hand: where somebody has channel 40 meanwhile."""
+        for _ in range(round(seconds / TICK)):
+            now = self.loop.time() - 1000
+            channels = program(now)
+            if hand is not None:
+                channels["c40"] = hand(now)
+            self.set(**channels)
+            self.loop.advance(TICK)
 
     def found(self) -> tuple[ControlKey, LooksLike] | None:
         last = self.told[-1] if self.told else None
@@ -49,35 +72,135 @@ class Desk:
 
 @pytest.fixture
 def desk() -> Desk:
-    """It has been looked at for a while, and nothing moves."""
+    """LedFx has heard it for a while, nothing moved, and it looks for a fader now."""
     desk = Desk()
-    desk.loop.advance(1.5)
+    desk.loop.advance(30)
+    desk.look()
     return desk
 
 
-def chase(
-    desk: Desk,
-    seconds: float,
-    step: float = 0.5,
-    also: Callable[[], None] | None = None,
+# What runs on a desk, by what each sends after so many seconds.
+
+
+def chase(now: float) -> dict[str, int]:
+    """Four lamps, one after the other."""
+    return {f"c{lamp + 1}": 255 * (int(now * 2) % 4 == lamp) for lamp in range(4)}
+
+
+def chase_with_gaps(now: float) -> dict[str, int]:
+    """Dark for a while after each lamp."""
+    return {name: value * (now * 2 % 1 < 0.6) for name, value in chase(now).items()}
+
+
+def rainbow(now: float) -> dict[str, int]:
+    """Two RGB lamps. Each color rests at 0 and at 255 for a while."""
+    return {
+        f"c{3 * lamp + color + 1}": round(
+            min(1, max(0, 1.5 * math.cos(now + lamp / 2 + color * 2) + 0.5)) * 255
+        )
+        for lamp in range(2)
+        for color in range(3)
+    }
+
+
+def lamps_that_start_one_by_one(now: float) -> dict[str, int]:
+    return {f"c{n + 1}": 255 * ((now - 0.08 * n) % 4 > 2) for n in range(5)}
+
+
+def blinking_lamp(now: float) -> dict[str, int]:
+    return {"c1": 255 * (now % 3 < 1)}
+
+
+def moving_light(now: float) -> dict[str, int]:
+    """It goes up and down with 16 bits, and waits between."""
+    half, at = divmod(now, 3)
+    way = min(1, at / 1.2)
+    place = round(65535 * (way if half % 2 else 1 - way))
+    return {"c1": place >> 8, "c2": place & 0xFF}
+
+
+PROGRAMS = [
+    chase,
+    chase_with_gaps,
+    rainbow,
+    lamps_that_start_one_by_one,
+    blinking_lamp,
+    moving_light,
+]
+
+
+@pytest.mark.parametrize("program", PROGRAMS)
+@pytest.mark.parametrize("waits", [1.5, 5, 10])
+def test_a_fader_beside_a_program(
+    program: Callable[[float], dict[str, int]], waits: float
 ) -> None:
-    """Four lamps, one after the other, each for so long. also runs all the time."""
-    ticks = round(step / TICK)
-    for tick in range(round(seconds / TICK)):
-        if tick % ticks == 0:
-            on = tick // ticks % 4
-            desk.set(**{f"c{lamp + 1}": 255 if lamp == on else 0 for lamp in range(4)})
-        # A hand doesn't begin at the same moment.
-        if also is not None and tick > 3:
-            also()
-        desk.loop.advance(TICK)
+    """It ran before somebody looked for the fader, and isn't found itself."""
+    desk = Desk()
+    desk.run(program, 45)
+    desk.look()
+    desk.run(program, waits)
+    assert set(desk.told) <= {None}
+    began = desk.loop.time() - 1000
+    desk.run(program, 2, hand=lambda now: min(200, round(150 * (now - began))))
+    assert desk.found() == (DmxKey(0, 40), "fader")
+    assert desk.told[-1] is not None
+    assert desk.told[-1].value == 200
+
+
+@pytest.mark.parametrize("program", PROGRAMS)
+def test_a_fader_that_somebody_tried_before(
+    program: Callable[[float], dict[str, int]],
+) -> None:
+    desk = Desk()
+    desk.run(program, 30)
+    for to in (200, 0):  # and back
+        desk.run(program, 0.5, hand=lambda _, to=to: to)
+        desk.run(program, 3)
+    desk.run(program, 7)
+    desk.look()
+    desk.run(program, 2)
+    desk.run(program, 2, hand=lambda _: 200)
+    assert desk.found() == (DmxKey(0, 40), "button")
+
+
+def test_it_waits_until_it_knows_the_desk() -> None:
+    """The first lamp of a chase moves alone."""
+    desk = Desk()
+    desk.look()
+    desk.run(chase, 3.5)
+    assert desk.told == []
+    desk.run(chase, 3)
+    assert desk.found() is None
+
+
+def test_a_fader_right_after_the_desk_begins() -> None:
+    desk = Desk()
+    desk.look()
+    desk.slide(5, to=255, seconds=1)
+    desk.loop.advance(5)
+    assert desk.found() == (DmxKey(0, 5), "fader")
+
+
+def test_a_slow_fade_is_no_hand(desk: Desk) -> None:
+    desk.slide(3, to=255, seconds=40)
+    assert desk.told == []
+
+
+def test_a_fader_that_is_moved_in_coarse_steps(desk: Desk) -> None:
+    for value in range(20, 201, 20):
+        desk.set(c5=value)
+        desk.loop.advance(1 / 3)
+    assert desk.found() == (DmxKey(0, 5), "fader")
 
 
 @pytest.mark.parametrize(("begin", "to"), [(0, 200), (255, 100)])
 def test_a_fader_is_found_whichever_way_it_goes(
     desk: Desk, begin: int, to: int
 ) -> None:
-    desk.values[5] = begin
+    desk.set(c5=begin)
+    desk.loop.advance(30)
+    desk.told.clear()
+    desk.look()
     desk.slide(5, to=to, seconds=1)
     assert desk.found() == (DmxKey(0, 5), "fader")
     used = desk.told[-1]
@@ -101,73 +224,53 @@ def test_a_mixer_that_trembles_is_no_hand(desk: Desk) -> None:
     assert desk.told == []
 
 
-def test_only_the_one_that_was_found_is_told_of(desk: Desk) -> None:
+def test_one_that_is_moved_later_takes_its_place(desk: Desk) -> None:
     desk.slide(5, to=255, seconds=1)
+    assert desk.found() == (DmxKey(0, 5), "fader")
+    desk.loop.advance(1)
+    desk.slide(6, to=200, seconds=1)
+    assert desk.found() == (DmxKey(0, 6), "fader")
     told = len(desk.told)
-    desk.slide(6, to=255, seconds=1)
+    desk.set(c5=250)  # of the first one, nothing is told any more
     assert len(desk.told) == told
-    desk.set(c5=12)
+    desk.set(c6=12)
     assert desk.told[-1] is not None
     assert desk.told[-1].value == 12
 
 
-def test_what_moves_already_is_left_out() -> None:
-    desk = Desk()
-    for to in (255, 0) * 4:  # a slow wave, and then a hand beside it
-        desk.slide(3, to=to, seconds=2)
-    assert desk.told == []
-    desk.loop.advance(0.1)
-    desk.set(c9=255)
-    desk.loop.advance(0.1)
-    desk.slide(3, to=255, seconds=2)
-    assert desk.found() == (DmxKey(0, 9), "button")
+def test_another_search_right_after_the_first(desk: Desk) -> None:
+    """What somebody moved for the one before doesn't count any more."""
+    desk.slide(5, to=255, seconds=1)
+    desk.loop.advance(1)
+    desk.told.clear()
+    desk.look()
+    desk.set(c7=255)
+    desk.loop.advance(0.5)
+    assert desk.found() == (DmxKey(0, 7), "button")
+
+
+def test_one_that_was_set_up_just_now_is_over(desk: Desk) -> None:
+    desk.slide(5, to=255, seconds=1)
+    desk.slide(5, to=0, seconds=1)
+    desk.set_up.add(DmxKey(0, 5))
+    desk.look()
+    desk.slide(6, to=200, seconds=1)
+    assert desk.found() == (DmxKey(0, 6), "fader")
 
 
 def test_several_that_move_together_are_none_of_them(desk: Desk) -> None:
     """As with a color of a lamp, or a fade."""
     for step in range(1, 41):
         desk.loop.advance(TICK)
-        desk.set(c1=6 * step, c2=4 * step, c3=5 * step)
+        desk.set(c1=6 * step, c3=4 * step, c5=5 * step)
     assert desk.told
     assert set(desk.told) == {None}
-    desk.loop.advance(1)
-    desk.slide(2, to=0, seconds=1)
-    assert desk.found() == (DmxKey(0, 2), "fader")
+    desk.loop.advance(5)
+    desk.slide(3, to=0, seconds=1)
+    assert desk.found() == (DmxKey(0, 3), "fader")
 
 
-@pytest.mark.parametrize("looked_for", [0.0, 0.2, 0.6, 1.5])
-@pytest.mark.parametrize("step", [0.1, 0.25, 0.5, 1.5])
-def test_a_chase_is_not_found_and_hides_no_fader(
-    looked_for: float, step: float
-) -> None:
-    """Whenever somebody begins to look."""
-    desk = Desk()
-    desk.values[4] = 255  # its last lamp: it runs already
-    desk.loop.advance(looked_for)
-    chase(desk, seconds=12, step=step)
-    assert desk.found() is None
-    if step < 0.2:
-        return  # a hand hardly moves between two steps then, and isn't found
-    values = iter(range(0, 256, 2))
-    chase(desk, seconds=3, step=step, also=lambda: desk.set(c9=next(values)))
-    assert desk.found() == (DmxKey(0, 9), "fader")
-
-
-def test_a_lamp_that_blinks_slowly_beside_a_fader(desk: Desk) -> None:
-    desk.values[2] = 255
-    for _ in range(4):
-        desk.set(c1=255, c2=0)
-        desk.loop.advance(1.5)
-        desk.set(c1=0, c2=255)
-        desk.loop.advance(1.5)
-    assert desk.found() is None
-    desk.set(c1=255, c2=0)
-    desk.loop.advance(0.2)
-    desk.slide(9, to=255, seconds=1)
-    assert desk.found() == (DmxKey(0, 9), "fader")
-
-
-@pytest.mark.parametrize("seconds", [0.5, 2, 10])
+@pytest.mark.parametrize("seconds", [0.5, 1, 2])
 def test_of_a_fader_with_16_bits_the_first_channel_is_taken(
     desk: Desk, seconds: float
 ) -> None:
@@ -198,22 +301,32 @@ def test_what_an_osc_message_looks_like(
     desk: Desk, values: list[float | None], looks_like: LooksLike
 ) -> None:
     for value in values:
-        desk.finder.heard(
-            OscKey("/1"), value, last=None, quiet_for=NEVER, source="phone"
-        )
+        assert desk.finder is not None
+        desk.finder.heard(OscKey("/1"), value, quiet_for=NEVER, source="phone")
     assert desk.found() == (OscKey("/1"), looks_like)
 
 
 def test_an_osc_message_that_comes_by_itself_is_left_out(desk: Desk) -> None:
     for name, quiet_for in (("/clock", 0.5), ("/go", 2.5), ("/late", NEVER)):
-        desk.finder.heard(
-            OscKey(name), None, last=None, quiet_for=quiet_for, source="phone"
-        )
+        assert desk.finder is not None
+        desk.finder.heard(OscKey(name), None, quiet_for=quiet_for, source="phone")
     assert desk.found() == (OscKey("/go"), "button")
+
+
+def test_osc_goes_before_a_desk(desk: Desk) -> None:
+    """Something that sends OSC is sure, and a channel can be part of a program."""
+    desk.slide(5, to=255, seconds=1)
+    assert desk.finder is not None
+    desk.finder.heard(OscKey("/1"), 1.0, quiet_for=NEVER, source="phone")
+    assert desk.found() == (OscKey("/1"), "button")
+    desk.loop.advance(2)
+    desk.slide(6, to=255, seconds=1)
+    assert desk.found() == (OscKey("/1"), "button")
 
 
 def test_nothing_is_told_after_the_end(desk: Desk) -> None:
     desk.set(c5=255)
+    assert desk.finder is not None
     desk.finder.end()
     desk.loop.advance(1)
     assert desk.told == []
@@ -221,23 +334,20 @@ def test_nothing_is_told_after_the_end(desk: Desk) -> None:
 
 def test_all_channels_of_many_universes_at_once(desk: Desk) -> None:
     """Somebody pulls the grand master, or a stranger floods the port."""
-    places = [
-        DmxKey(universe, channel) for universe in range(40) for channel in range(512)
-    ]
+    assert desk.finder is not None
+    sends = {number: Moves(bytes(CHANNELS), desk.loop.time()) for number in range(64)}
+    desk.loop.advance(5)
     for value in (80, 160, 240):
-        for key in places:
-            desk.finder.heard(
-                key,
-                value,
-                last=value - 80,
-                quiet_for=0.0,
-                source=f"desk/{key.universe}",
-            )
+        for number, moves in sends.items():
+            went_far = moves.add(bytes([value]) * CHANNELS, desk.loop.time())
+            universe = Universe("artnet", number, moves)
+            desk.finder.desk_sent(f"desk/{number}", universe, went_far=went_far)
         desk.loop.advance(TICK)
     began = time.perf_counter()
-    desk.loop.advance(1)
-    assert time.perf_counter() - began < 2  # comparing each with each takes minutes
+    desk.loop.advance(0.3)
+    # About 0.1 s: comparing each with each takes minutes.
+    assert time.perf_counter() - began < 2
     assert desk.told == [None]
-    for universe in range(40):
-        desk.finder.forget(f"desk/{universe}")
-    assert desk.finder._channels == {}
+    for number in sends:
+        desk.finder.forget(f"desk/{number}")
+    assert desk.finder._universes == {}

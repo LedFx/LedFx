@@ -46,6 +46,7 @@ class DmxKey(NamedTuple):
 
     universe: int
     channel: int
+    protocol: str = "artnet"
 
 
 ControlKey = OscKey | DmxKey
@@ -124,22 +125,25 @@ _UP_AT = 96
 
 
 class DmxControl(BaseModel):
-    """A button or a fader that is a channel of DMX, wherever that comes from."""
+    """A button or a fader that is a channel of DMX."""
 
     model_config = _CLOSED
 
     type: Literal["dmx"]
     universe: int = Field(
         ge=0,
-        le=63999,
+        le=32767,
         description="Its number, as a DMX input shows it. Some programs count from 1 "
         "what others count from 0",
     )
     channel: int = Field(ge=1, le=512)
+    protocol: Literal["artnet"] = Field(
+        "artnet", description="What it comes over. Each has universes of its own"
+    )
 
     @property
     def key(self) -> ControlKey:
-        return DmxKey(self.universe, self.channel)
+        return DmxKey(self.universe, self.channel, self.protocol)
 
     def is_down_at(self, value: float | None, before: bool) -> bool:
         """Whether a button is down that sends value. before: whether it was."""

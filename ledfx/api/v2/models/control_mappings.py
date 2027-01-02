@@ -108,7 +108,7 @@ class UsedControl(BaseModel):
         control = (
             UsedOsc(type="osc", message=key.message)
             if isinstance(key, OscKey)
-            else DmxControl(type="dmx", universe=key.universe, channel=key.channel)
+            else DmxControl.model_validate({"type": "dmx", **key._asdict()})
         )
         return cls(
             control=control,

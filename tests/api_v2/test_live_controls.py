@@ -15,7 +15,6 @@ from tests.api_v2.live_client import LiveClient, greeted
 from tests.api_v2.virtuals_client import IDS, Client
 from tests.test_utilities.controlled_core import controlled_core
 from tests.test_utilities.virtuals_core import deliver_events
-from tests.test_utilities.waiting import until
 
 PHONE, DESK = "int_0sc0000000", "int_desk000000"
 
@@ -86,18 +85,16 @@ async def test_a_fader_of_a_phone_can_be_set_up(
 async def test_a_desk_that_moves_several_and_then_one(
     live: LiveClient, v2_ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("ledfx.controls.finding._DMX_QUIET", 0.0)
+    monkeypatch.setattr("ledfx.controls.finding._KNOWS_AFTER", 0.0)
     monkeypatch.setattr("ledfx.controls.finding._LOOKS_FOR", 0.0)
+    monkeypatch.setattr("ledfx.controls.finding._RECENT", 0.03)
     move(v2_ledfx, 0, 0, 0, 0)
     await live.ask("subscribe_controls", 7)
-    monkeypatch.setattr("ledfx.controls.finding._DMX_QUIET", 0.01)
-    await until(lambda: v2_ledfx.controls.is_finding())
-    v2_ledfx.controls._finders[0]._began_at -= 1
     move(v2_ledfx, 255, 0, 255, 0)
     assert await used(live) is None
     v2_ledfx.loop.call_later(0.05, move, v2_ledfx, 255, 0, 255, 255)
     assert await used(live) == {
-        "control": {"type": "dmx", "universe": 0, "channel": 4},
+        "control": {"type": "dmx", "universe": 0, "channel": 4, "protocol": "artnet"},
         "value": 255,
         "lowest": 0,
         "highest": 255,

@@ -15,7 +15,7 @@ from ledfx.actions import (
 )
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import IntegrationEntry
-from ledfx.controls import controls
+from ledfx.controls import controls, finding
 from ledfx.controls.finding import Used
 from ledfx.controls.mappings import ControlMapping, ControlMappingSettings, DmxKey
 from ledfx.integrations import IntegrationManager, dmx_input
@@ -313,14 +313,36 @@ def test_a_universe_that_is_in_use_stays(ledfx: MagicMock, clock: HandClock) -> 
     assert "3" in desk.get_live_dmx()
 
 
-async def test_a_channel_that_nothing_is_set_up_for_is_found(ledfx: MagicMock) -> None:
+async def test_a_channel_that_nothing_is_set_up_for_is_found(
+    ledfx: MagicMock, clock: HandClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(finding, "_KNOWS_AFTER", 0.0)
+    clock.now = ledfx.loop.time()
     told: list[Used | None] = []
     await send(ledfx, 0, 0, universe=7)
     end = ledfx.controls.find(told.append)
-    ledfx.controls._finders[0]._began_at -= 2  # somebody looks at the page first
+    clock.now = ledfx.loop.time()
     await send(ledfx, 0, 255, universe=7)
     await until(lambda: bool(told))
     assert told[0] is not None
     assert told[0].key == DmxKey(7, 2)
     end()
     assert not ledfx.controls.is_finding()
+
+
+async def test_another_desk_takes_over(ledfx: MagicMock, clock: HandClock) -> None:
+    """Its faders are elsewhere, and nobody moved them."""
+    set_up(ledfx, 1, BRIGHTNESS)
+    await send(ledfx, 0)
+    await send(ledfx, 200)
+    before = brightness(ledfx)
+    clock.now += dmx_input.SOURCE_TIMEOUT + 0.5
+    desk = desk_of(ledfx)
+    desk._on_dmx("192.0.2.10", 0, bytes([77]))
+    desk._process()
+    await until(lambda: not ledfx.controls.is_working())
+    assert brightness(ledfx) == before
+    desk._on_dmx("192.0.2.10", 0, bytes([102]))
+    desk._process()
+    await until(lambda: not ledfx.controls.is_working())
+    assert brightness(ledfx) == pytest.approx(0.4)

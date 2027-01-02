@@ -65,7 +65,9 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.migrations.dmx_mapping_ids import data_with_mapping_ids
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
+from ledfx.controls.finding import Universe
 from ledfx.controls.mappings import DmxKey
+from ledfx.controls.moves import Moves
 from ledfx.errors import LedFxError, NotFound, Unavailable, ensure_writable
 from ledfx.events import DmxHeardEvent, Event, Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, is_id, new_id
@@ -84,6 +86,7 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
+PROTOCOL = "artnet"  # as a DmxControl names it
 ARTNET_ID = b"Art-Net\x00"
 OPCODE_ARTDMX = 0x5000
 OPCODE_ARTPOLL = 0x2000
@@ -241,6 +244,8 @@ class _Stream:
     is_new: bool = True
     # What ledfx.controls knows of it. None: what comes next is where the faders are.
     told: bytes | None = None
+    # What its channels did lately, for whoever looks for a fader.
+    moves: Moves | None = None
     told_of_second_source: bool = False
 
 
@@ -911,6 +916,7 @@ class DMXInput(Integration):
                     )
                 return
             stream.source = source
+            stream.told = None  # its faders may be elsewhere, and that is no move
         stream.dmx = dmx
         stream.heard_at = now
 
@@ -918,7 +924,7 @@ class DMXInput(Integration):
         """Before a universe is added: forget the one that was silent longest
         when there are too many that no mapping uses."""
         mapped = {m.settings.universe for m in self._mappings if m.settings}
-        mapped |= self._ledfx.controls.dmx_channels().keys()
+        mapped |= self._ledfx.controls.dmx_channels(PROTOCOL).keys()
         unmapped = self._streams.keys() - mapped
         if len(unmapped) >= MAX_UNMAPPED_UNIVERSES:
             oldest = min(unmapped, key=lambda u: self._streams[u].heard_at)
@@ -977,25 +983,31 @@ class DMXInput(Integration):
         # Some programs send only the channels up to the last one that they use.
         now = stream.dmx + (before or b"")[len(stream.dmx) :]
         stream.told = now
-        channels = controls.dmx_channels().get(universe, ())
-        if before is None:
+        channels = controls.dmx_channels(PROTOCOL).get(universe, ())
+        at = time.monotonic()  # as the time of the loop, which whoever looks goes by
+        if before is None or stream.moves is None:
+            stream.moves = Moves(now, at)
             for channel in channels:
-                controls.stands_at(DmxKey(universe, channel), _channel(now, channel))
+                controls.stands_at(
+                    DmxKey(universe, channel, PROTOCOL), _channel(now, channel)
+                )
             return
         if now == before:
             return
-        if controls.is_finding():
-            channels = range(1, len(now) + 1)
+        went_far = stream.moves.add(now, at)
         for channel in channels:
             value, last = _channel(now, channel), _channel(before, channel)
             if value != last:
                 controls.heard(
-                    DmxKey(universe, channel),
+                    DmxKey(universe, channel, PROTOCOL),
                     value,
                     last=last,
                     quiet_for=0.0,  # a desk sends all the time
                     source=self._place_of(universe),
                 )
+        if controls.is_finding():
+            heard = Universe(PROTOCOL, universe, stream.moves)
+            controls.desk_sent(self._place_of(universe), heard, went_far=went_far)
 
     def _place_of(self, universe: int) -> str:
         """Where its buttons and faders are, for ledfx.controls."""
