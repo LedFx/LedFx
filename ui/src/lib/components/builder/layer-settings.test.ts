@@ -20,6 +20,7 @@ function show(layer: Layer) {
 		onheard: () => () => {},
 		onset,
 		onstop: vi.fn(),
+		oneffect: vi.fn(),
 		onmask: vi.fn(),
 		oninvert: vi.fn()
 	});

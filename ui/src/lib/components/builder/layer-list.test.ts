@@ -24,7 +24,11 @@ function show() {
 		onrename: vi.fn(),
 		onremove: vi.fn()
 	};
-	render(LayerList, { layers, types, ...calls });
+	const names = new Map([
+		['a', 'Waves'],
+		['b', 'Color']
+	]);
+	render(LayerList, { layers, names, types, ...calls });
 	return { ...calls, user: userEvent.setup() };
 }
 

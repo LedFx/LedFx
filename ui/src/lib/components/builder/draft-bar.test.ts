@@ -80,6 +80,14 @@ test('a refused, slowed and dark draft has a note for each', () => {
 	]);
 });
 
+test('the slowest layer is named only while the draft is slowed down', () => {
+	const slowest = m.draft_bar_slowest({ name: 'Smoke' });
+	show({ slowest: 'Smoke' });
+	expect(screen.queryByText(slowest)).toBeNull();
+	show({ slowest: 'Smoke', slowed: 'half_rate' });
+	expect(screen.getByText(slowest)).toBeVisible();
+});
+
 test('the test beat is switched on and off', async () => {
 	const { ontestbeat, user } = show({ hearsTest: true });
 	await user.click(screen.getByRole('button', { name: m.draft_bar_test_beat(), pressed: true }));

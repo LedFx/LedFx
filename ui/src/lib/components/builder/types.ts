@@ -38,6 +38,8 @@ export interface DraftState {
 	/** LedFx refused the last change, or can't draw it, so the one before it shows. */
 	isStale: boolean;
 	slowed?: 'half_size' | 'half_rate';
+	/** The layer that takes the most time then, by name. Left out when there is no other. */
+	slowest?: string;
 	/** It hears a made-up beat in place of the sound. */
 	hearsTest: boolean;
 	/** No layer shows. */

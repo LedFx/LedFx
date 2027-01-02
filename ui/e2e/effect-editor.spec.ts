@@ -1,4 +1,5 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
+import { faults } from './fixtures/faults';
 import { DESK, expect, lights, read, SHELF, test } from './fixtures/ledfx';
 import { m } from '../src/lib/paraglide/messages.js';
 import { ledfxTexts, typeName } from './fixtures/names';
@@ -711,4 +712,72 @@ test('nothing changes while it is saved, and when that fails the work is there',
 			name: m.layer_list_show({ name: layer })
 		})
 	).toBeVisible();
+});
+
+test('a layer and its mask show effects of LedFx', async ({ page, request }) => {
+	const EFFECT = ledfxTexts.schemas_node_effect_name;
+	const SMOKE = typeName('effect', 'smoke2d');
+	const PLASMA = typeName('effect', 'plasma2d');
+	const nodes = async () => {
+		const { definition } = (await drafts(request))[0];
+		type Node = { type: string; inputs?: Record<string, string>; params?: Record<string, unknown> };
+		return definition.nodes as Node[];
+	};
+	const shown = async () =>
+		(await nodes()).filter(({ type }) => type === 'effect').map(({ params }) => params?.effect);
+	await open(page);
+	await page.getByRole('button', { name: m.editor_layout_show_layers() }).click();
+	await page.getByRole('button', { name: m.layer_list_add() }).click();
+	await page.getByRole('menuitem', { name: new RegExp(`^${EFFECT}`) }).click();
+	const settings = (name: string) =>
+		page.getByRole('region', { name: m.editor_layout_settings({ name }), exact: true });
+	expect(await faults(page)).toEqual([]);
+
+	// What can't be a layer isn't offered.
+	await expect(settings(EFFECT).getByRole('button', { name: SMOKE, exact: true })).toBeVisible();
+	const blender = typeName('effect', 'blender');
+	await expect(settings(EFFECT).getByRole('button', { name: blender, exact: true })).toHaveCount(0);
+
+	// The layer is called like its effect, and doesn't hide the ones below.
+	await settings(EFFECT).getByRole('button', { name: SMOKE, exact: true }).click();
+	const change = (name: string) =>
+		settings(SMOKE).getByRole('button', { name: `${name} ${m.action_change()}`, exact: true });
+	await expect(change(SMOKE)).toBeFocused();
+	await expect.poll(shown).toEqual([{ type: 'smoke2d', config: {} }]);
+	expect((await nodes()).at(-1)!.params).toEqual({ mode: 'lighten' });
+
+	const brightness = settings(SMOKE).locator('[data-field="brightness"]').getByRole('spinbutton');
+	await brightness.fill('40');
+	await brightness.press('Enter');
+	await expect.poll(shown).toEqual([{ type: 'smoke2d', config: { brightness: 0.4 } }]);
+	const presets = settings(SMOKE).getByRole('group', { name: m.shared_presets() });
+	const preset = presets.getByRole('button').nth(1);
+	await preset.click();
+	await expect(preset).toHaveAttribute('aria-pressed', 'true');
+	await undo(page).click();
+	await expect(brightness).toHaveValue('40');
+
+	// Another effect, or none after all.
+	await change(SMOKE).click();
+	await settings(SMOKE)
+		.getByRole('button', { name: m.light_page_back({ name: SMOKE }) })
+		.click();
+	await expect(change(SMOKE)).toBeFocused();
+
+	const mixing = settings(SMOKE).getByRole('button', { name: m.layer_settings_mixing() });
+	await expect(mixing).toHaveAttribute('aria-expanded', 'true');
+	await settings(SMOKE).getByLabel(m.layer_settings_mask(), { exact: true }).click();
+	await page.getByRole('option', { name: EFFECT, exact: true }).click();
+	await settings(SMOKE).getByRole('button', { name: PLASMA, exact: true }).click();
+	await expect(change(PLASMA)).toBeFocused();
+	expect(await faults(page)).toEqual([]);
+
+	await page.getByRole('button', { name: m.action_save(), exact: true }).click();
+	await expect(page.getByText(m.effect_editor_runs({ light: 'Shelf strip' }))).toBeVisible();
+	const { definition } = await read(request, `/api/v2/effects/${mine}`);
+	const saved = definition.nodes.filter(({ type }: { type: string }) => type === 'effect');
+	expect(saved.map(({ params }: { params: object }) => params)).toEqual([
+		{ effect: { type: 'smoke2d', config: { brightness: 0.4 } } },
+		{ effect: { type: 'plasma2d', config: {} } }
+	]);
 });

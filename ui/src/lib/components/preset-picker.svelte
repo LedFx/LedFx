@@ -6,14 +6,12 @@
 	import { toast } from 'svelte-sonner';
 	import type { Place, Preset, PresetId } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
-	import { colorsOf } from '$lib/schema/look';
 	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { tellSwitchedOff } from '$lib/switched-off';
 	import { isSameName } from '$lib/text';
-	import LookPicture from './look-picture.svelte';
 	import NameDialog from './name-dialog.svelte';
-	import PictureTile from './picture-tile.svelte';
+	import PresetTiles from './preset-tiles.svelte';
 	import RemoveDialog from './remove-dialog.svelte';
 	import MoreMenu from './more-menu.svelte';
 
@@ -29,12 +27,8 @@
 	let { place, type, settled, onapplied }: Props = $props();
 	const ledfx = useLedFx();
 
-	/** Two rows. The settings below must stay in sight. */
-	const FEW = 6;
-
 	const reader = $derived(ledfx.presetsOf(type));
 	const presets = $derived(reader.list);
-	let all = $state(false);
 	let starting = $state<Preset>();
 	/** The one that was applied last: changes to it can be saved under its name. */
 	let last = $state.raw<Preset>();
@@ -47,7 +41,6 @@
 	/** The one that is being removed. Once it is gone, none of the person's own is chosen. */
 	let asked = $state.raw<Preset>();
 
-	const fields = $derived(ledfx.effectFields(type));
 	const matching = $derived(ledfx.matchingPreset(place) ?? undefined);
 	/** Of several that are alike, the one that was chosen. */
 	const now = $derived(matching && matching === lastAs ? last?.id : matching);
@@ -57,9 +50,6 @@
 	const changed = $derived(
 		current ? undefined : presets.find(({ id, builtin }) => !builtin && id === last?.id)
 	);
-	// Without colors every preset would have the same picture.
-	const pictured = $derived(presets.some(({ effect }) => colorsOf(fields, effect.config)));
-	const shown = $derived(all ? presets : presets.slice(0, FEW));
 
 	function remember(preset: Preset | undefined) {
 		last = preset;
@@ -151,29 +141,7 @@
 			<PlusIcon />{m.preset_picker_save_as()}
 		</Button>
 	</div>
-	<div class="grid grid-cols-3 gap-2">
-		{#each shown as preset (preset.id)}
-			<PictureTile
-				small
-				name={preset.name}
-				current={preset === current}
-				starting={preset === starting}
-				onclick={() => apply(preset)}
-			>
-				{#if pictured}<LookPicture {type} config={preset.effect.config} class="h-6 w-full" />{/if}
-			</PictureTile>
-		{/each}
-	</div>
-	{#if presets.length > FEW}
-		<Button
-			variant="ghost"
-			class="mt-1 w-full text-muted-foreground"
-			aria-expanded={all}
-			onclick={() => (all = !all)}
-		>
-			{all ? m.preset_picker_show_fewer() : m.preset_picker_show_all({ count: presets.length })}
-		</Button>
-	{/if}
+	<PresetTiles {type} {presets} {current} {starting} onchoose={apply} />
 </section>
 
 <NameDialog

@@ -1,5 +1,17 @@
 import { expect, test } from 'vitest';
-import { add, follow, move, newLayer, newMask, remove, setMask, setParam, type Look } from './look';
+import {
+	add,
+	follow,
+	keyOfNode,
+	move,
+	newLayer,
+	newMask,
+	remove,
+	setEffect,
+	setMask,
+	setParam,
+	type Look
+} from './look';
 import { errorsOf, fromDefinition, toDefinition, type Definition } from './wire';
 
 /** The example of the engine's design: nothing of it was made here. */
@@ -259,4 +271,71 @@ test('keeps a reason that belongs to nothing shown', () => {
 		{ loc: ['body', 'definition', 'nodes', 5, 'params', 'a'], msg: 'Spare' }
 	];
 	expect(errorsOf(errors, document)).toEqual(errors.map(({ msg }) => ({ message: msg })));
+});
+
+/** Smoke, where Plasma is bright. */
+const whole = (): Definition => ({
+	version: 1,
+	nodes: [
+		{
+			id: 'a',
+			type: 'effect',
+			params: {
+				effect: { type: 'smoke2d', config: { gradient: '#ff0000', points: [1, { x: 2 }] } }
+			}
+		},
+		{ id: 'b', type: 'effect', params: { effect: { type: 'plasma2d' } } },
+		{ id: 'c', type: 'layer', inputs: { image: 'a', mask: 'b' } }
+	],
+	output: 'c'
+});
+
+test('an effect of LedFx in a layer and its mask stays as it was sent', () => {
+	const look = opened(whole());
+	expect(look.layers[0]!.effect?.type).toBe('smoke2d');
+	expect(look.layers[0]!.mask?.effect).toEqual({ type: 'plasma2d' });
+	expect(toDefinition(look)).toEqual(whole());
+	for (const params of [{ effect: null }, {}]) {
+		const none = whole();
+		none.nodes[0]!.params = params as never;
+		expect(toDefinition(opened(none))).toEqual(none);
+	}
+	const odd = whole();
+	odd.nodes[0]!.params = { effect: { type: 7 } } as never;
+	expect(fromDefinition(odd)).toBeUndefined();
+});
+
+test('another effect goes to the layer or to its mask', () => {
+	const look = opened(whole());
+	const noise = { type: 'noise2d', config: {} };
+	const nodes = (next: Look) => toDefinition(next).nodes.map(({ params }) => params?.effect);
+	expect(nodes(setEffect(look, 'a', 'params', noise))).toEqual([
+		noise,
+		{ type: 'plasma2d' },
+		undefined
+	]);
+	expect(nodes(setEffect(look, 'a', 'mask', noise))[1]).toEqual(noise);
+	expect(setEffect(look, 'a', 'mask', { type: 'plasma2d' })).toBe(look);
+});
+
+test('each node leads to its layer', () => {
+	const look = opened(whole());
+	expect(['a', 'b', 'c', 'x'].map((node) => keyOfNode(look, node))).toEqual([
+		'a',
+		'a',
+		'a',
+		undefined
+	]);
+});
+
+test('a refused setting of an effect is found at its layer', () => {
+	const at = ['body', 'definition', 'nodes'];
+	const errors = [
+		{ loc: [...at, 1, 'params', 'effect', 'config', 'blur'], msg: 'no' },
+		{ loc: [...at, 0, 'params', 'effect', 'type'], msg: 'gone' }
+	];
+	expect(errorsOf(errors, whole())).toEqual([
+		{ message: 'no', place: { key: 'a', part: 'mask', name: 'effect', setting: 'blur' } },
+		{ message: 'gone', place: { key: 'a', part: 'params', name: 'effect' } }
+	]);
 });
