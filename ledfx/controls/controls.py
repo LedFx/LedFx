@@ -183,12 +183,19 @@ class _Control:
                 for faders in self._faders:
                     faders.move(self, share)
             return
-        pressed = self._control.press_in(value, last, is_down=self._is_down)
-        if pressed is None:
+        was_down = self._control.is_down_at(last, self._is_down)
+        pressed = self._control.press_in(value, last, is_down=was_down)
+        self._is_down = self._control.is_down_at(value, was_down)
+        if self._button is None or pressed is None:
             return
-        self._is_down = pressed == "press"
-        if self._button is not None and (self._is_down or self._follows):
+        if pressed == "press" or self._follows:
             self._want(pressed)
+
+    def stand_at(self, value: float) -> None:
+        """See Controls.stands_at."""
+        self._is_down = self._control.is_down_at(value, self._is_down)
+        if self._is_held and not self._is_down:
+            self._want("let_go")
 
     def _want(self, wanted: Press) -> None:
         if self._task is None:
@@ -464,6 +471,14 @@ class Controls:
             control.source = source
             control.take(value, last)
 
+    def stands_at(self, key: ControlKey, value: float) -> None:
+        """Where a button or a fader is after a silence. That is no move, but a button
+        that was down before lets go if it isn't any longer."""
+        assert_loop_thread(self._ledfx.loop)
+        control = self._controls.get(key)
+        if control is not None:
+            control.stand_at(value)
+
     def silent(self, source: str) -> None:
         """Nothing comes from there any more: nothing follows its buttons any longer, and
         what still had to be done is left out."""
@@ -471,6 +486,8 @@ class Controls:
         for control in self._controls.values():
             if control.source == source:
                 control.end()
+        for finder in self._finders:
+            finder.forget(source)
 
     def find(self, tell: Tell) -> Callable[[], None]:
         """Find the button or the fader that somebody uses from now on, and tell of it

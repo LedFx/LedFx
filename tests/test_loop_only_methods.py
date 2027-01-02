@@ -243,6 +243,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "is_paused",
         "keep_dmx_off",
         "list_venues",
+        "may_dmx_clear",
         "pad_or_raise",
         "shown_on",
     },

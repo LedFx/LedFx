@@ -921,7 +921,9 @@ class DMXInput(Integration):
         mapped |= self._ledfx.controls.dmx_channels().keys()
         unmapped = self._streams.keys() - mapped
         if len(unmapped) >= MAX_UNMAPPED_UNIVERSES:
-            del self._streams[min(unmapped, key=lambda u: self._streams[u].heard_at)]
+            oldest = min(unmapped, key=lambda u: self._streams[u].heard_at)
+            del self._streams[oldest]
+            self._ledfx.controls.silent(self._place_of(oldest))
 
     # ------------------------------------------------------------------
     # Coalesced processing loop
@@ -975,16 +977,15 @@ class DMXInput(Integration):
         # Some programs send only the channels up to the last one that they use.
         now = stream.dmx + (before or b"")[len(stream.dmx) :]
         stream.told = now
+        channels = controls.dmx_channels().get(universe, ())
         if before is None:
-            controls.silent(self._place_of(universe))
+            for channel in channels:
+                controls.stands_at(DmxKey(universe, channel), _channel(now, channel))
             return
         if now == before:
             return
-        channels = (
-            range(1, len(now) + 1)
-            if controls.is_finding()
-            else controls.dmx_channels().get(universe, ())
-        )
+        if controls.is_finding():
+            channels = range(1, len(now) + 1)
         for channel in channels:
             value, last = _channel(now, channel), _channel(before, channel)
             if value != last:

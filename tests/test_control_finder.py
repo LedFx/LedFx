@@ -1,5 +1,6 @@
 """Which button or fader somebody uses, among all that programs and desks send."""
 
+import time
 from collections.abc import Callable
 from unittest.mock import MagicMock
 
@@ -216,3 +217,27 @@ def test_nothing_is_told_after_the_end(desk: Desk) -> None:
     desk.finder.end()
     desk.loop.advance(1)
     assert desk.told == []
+
+
+def test_all_channels_of_many_universes_at_once(desk: Desk) -> None:
+    """Somebody pulls the grand master, or a stranger floods the port."""
+    places = [
+        DmxKey(universe, channel) for universe in range(40) for channel in range(512)
+    ]
+    for value in (80, 160, 240):
+        for key in places:
+            desk.finder.heard(
+                key,
+                value,
+                last=value - 80,
+                quiet_for=0.0,
+                source=f"desk/{key.universe}",
+            )
+        desk.loop.advance(TICK)
+    began = time.perf_counter()
+    desk.loop.advance(1)
+    assert time.perf_counter() - began < 2  # comparing each with each takes minutes
+    assert desk.told == [None]
+    for universe in range(40):
+        desk.finder.forget(f"desk/{universe}")
+    assert desk.finder._channels == {}

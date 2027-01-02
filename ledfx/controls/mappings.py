@@ -89,6 +89,10 @@ class OscControl(BaseModel):
     def key(self) -> ControlKey:
         return OscKey(self.message)
 
+    def is_down_at(self, value: float | None, before: bool) -> bool:
+        """Whether a button is down that sends value. before: whether it was."""
+        return value != 0
+
     def press_in(
         self, value: float | None, last: float | None, *, is_down: bool
     ) -> Press | None:
@@ -137,17 +141,19 @@ class DmxControl(BaseModel):
     def key(self) -> ControlKey:
         return DmxKey(self.universe, self.channel)
 
+    def is_down_at(self, value: float | None, before: bool) -> bool:
+        """Whether a button is down that sends value. before: whether it was."""
+        if value is None:
+            return before
+        return value >= _DOWN_FROM or (before and value > _UP_AT)
+
     def press_in(
         self, value: float | None, last: float | None, *, is_down: bool
     ) -> Press | None:
-        """What a button does that sends value now, and sent last just before. is_down:
-        whether it was, as far as it is known."""
-        if value is None or last is None:
+        """What a button does that sends value now. is_down: whether it was."""
+        if is_down == self.is_down_at(value, is_down):
             return None
-        was_down = last >= _DOWN_FROM or (is_down and last > _UP_AT)
-        if was_down:
-            return "let_go" if value <= _UP_AT else None
-        return "press" if value >= _DOWN_FROM else None
+        return "let_go" if is_down else "press"
 
     def share_at(self, value: float) -> float:
         """How far up the fader is, 0 to 1."""

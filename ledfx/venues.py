@@ -439,6 +439,15 @@ class VenueManager:
             for venue in self._venues.values()
         )
 
+    def may_dmx_clear(self, venue_id: str) -> bool:
+        """Whether DMX may take the pad off that is on in the venue. It may not if the
+        pad shows on a virtual that keeps DMX off: a hand pressed it then."""
+        return not any(
+            virtual.is_dmx_paused() and self.pad_for(virtual_id) is not None
+            for virtual_id in self.get_or_raise(venue_id).virtual_ids
+            if (virtual := self._ledfx.virtuals.get(virtual_id)) is not None
+        )
+
     def dmx_pause_changed(self, virtual: Virtual) -> None:
         """The virtual keeps DMX off from now on, or not any more: a pad that DMX
         pressed shows on it, or doesn't."""
@@ -446,7 +455,7 @@ class VenueManager:
         shown = self.shown_on(virtual.id)
         # A DMX mapping that colors it lets go with the next frame, and then the pad
         # shows if it may.
-        if shown is None or virtual.gets_color_from_dmx:
+        if shown is None or virtual.follows_color:
             return
         if self.pad_for(virtual.id) is not None:
             virtual.set_color_override(shown)

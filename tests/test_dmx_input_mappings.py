@@ -405,6 +405,15 @@ def test_pausing_a_virtual_under_a_dmx_pad_and_a_live_color(core: MagicMock) -> 
         integration._release_all()
 
 
+def test_pausing_a_virtual_under_a_dmx_pad_and_a_wash(core: MagicMock) -> None:
+    integration = listening(core, WASH, BUTTON)
+    send(integration, RED)
+    core.virtuals.set_dmx_paused("dj bird", True)
+    send(integration, RED)
+    assert wash_of(bird(core)) is None
+    assert bird(core).color_override is None
+
+
 def test_a_pause_of_a_virtual_is_there_after_a_restart(core: MagicMock) -> None:
     core.virtuals.set_dmx_paused("dj bird", True)
     assert reload_virtual(core, "dj bird").is_dmx_paused()

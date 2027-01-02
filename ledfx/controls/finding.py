@@ -6,8 +6,10 @@ itself. A lighting desk sends all its channels all the time, and a chase or a fa
 some of them. So on a desk, one counts that had stood still and then moves by itself."""
 
 import asyncio
+from bisect import bisect_left
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
+from itertools import islice
 from typing import Literal, NamedTuple
 
 from ledfx.controls.mappings import ControlKey, DmxKey
@@ -127,13 +129,8 @@ class _Channel:
     def may_be_it(self) -> bool:
         return self.stood_still() and self._went_far
 
-    def moves_with(self, other: "_Channel") -> bool:
-        """Whether both began at the same moment on the way that this one is on."""
-        newest = next((way for way in reversed(self._ways) if way.is_long()), None)
-        return newest is not None and any(
-            way.is_long() and abs(way.began_at - newest.began_at) <= _TOGETHER
-            for way in other._ways
-        )
+    def long_ways(self) -> list[_Way]:
+        return [way for way in self._ways if way.is_long()]
 
     def go_on_from_here(self) -> None:
         """It was one of several. It has to go far again, alone."""
@@ -155,12 +152,16 @@ class ControlFinder:
         self._began_at = loop.time()
         self._found: _Place | None = None
         self._values = _Values()
-        self._channels: dict[_DmxPlace, _Channel] = {}
+        self._channels: dict[str, dict[DmxKey, _Channel]] = {}  # of each source
         self._decides: asyncio.TimerHandle | None = None
 
     def end(self) -> None:
         if self._decides is not None:
             self._decides.cancel()
+
+    def forget(self, source: str) -> None:
+        """Nothing comes from there any more."""
+        self._channels.pop(source, None)
 
     def heard(
         self,
@@ -192,49 +193,70 @@ class ControlFinder:
         self, source: str, key: DmxKey, value: float, last: float
     ) -> None:
         now = self._loop.time()
-        channel = self._channels.setdefault(
-            (source, key), _Channel(self._began_at, last)
-        )
+        channels = self._channels.setdefault(source, {})
+        channel = channels.setdefault(key, _Channel(self._began_at, last))
         channel.move(value, last, now)
         if channel.may_be_it() and self._decides is None:
             self._decides = self._loop.call_later(_LOOKS_FOR, self._decide)
 
     def _decide(self) -> None:
         self._decides = None
-        channels = self._channels
+        channels = {
+            (source, key): channel
+            for source, of_source in self._channels.items()
+            for key, channel in of_source.items()
+        }
         far = [place for place in channels if channels[place].may_be_it()]
-        alone = [
-            place
-            for place in far
-            if not any(
-                channels[place].moves_with(channels[other])
-                for other in channels.keys() - {place}
-            )
-        ]
+        if not far:
+            return  # its desk has gone
+        starts = sorted(
+            (way.began_at, place)
+            for place, channel in channels.items()
+            for way in channel.long_ways()
+        )
+        alone = [place for place in far if _began_alone(channels, place, starts)]
         rivals = sorted(alone or far)
         for first in (_before(rivals[0]), rivals[0]):
-            if {*rivals} <= {first, _after(first)} and self._has_fine_part(first):
-                self._take(first, self._channels[first].values)
+            if {*rivals} <= {first, _after(first)} and _has_fine_part(channels, first):
+                self._take(first, channels[first].values)
                 return
         if len(alone) == 1:
-            self._take(alone[0], self._channels[alone[0]].values)
+            self._take(alone[0], channels[alone[0]].values)
             return
         for place in far:
-            self._channels[place].go_on_from_here()
+            channels[place].go_on_from_here()
         self._tell(None)
 
-    def _has_fine_part(self, first: _DmxPlace) -> bool:
-        """Whether this channel and the next are one fader with 16 bits. The second is so
-        fine that it goes up and down again and again on the way of the first, and goes
-        far before it."""
-        channel, fine = self._channels.get(first), self._channels.get(_after(first))
-        return (
-            channel is not None
-            and fine is not None
-            and channel.stood_still()
-            and channel.values.turns == 0
-            and fine.values.turns >= 2
-        )
+
+def _began_alone(
+    channels: Mapping[_DmxPlace, _Channel],
+    place: _DmxPlace,
+    starts: Sequence[tuple[float, _DmxPlace]],
+) -> bool:
+    """Whether no other channel began to move at the same moment as this one did on the
+    way that it is on. starts: when each of them began to go far, in order."""
+    began_at = channels[place].long_ways()[-1].began_at
+    first = bisect_left(starts, began_at - _TOGETHER, key=lambda start: start[0])
+    for at, other in islice(starts, first, None):
+        if at > began_at + _TOGETHER:
+            break
+        if other != place:
+            return False
+    return True
+
+
+def _has_fine_part(channels: Mapping[_DmxPlace, _Channel], first: _DmxPlace) -> bool:
+    """Whether this channel and the next are one fader with 16 bits. The second is so
+    fine that it goes up and down again and again on the way of the first, and goes far
+    before it."""
+    channel, fine = channels.get(first), channels.get(_after(first))
+    return (
+        channel is not None
+        and fine is not None
+        and channel.stood_still()
+        and channel.values.turns == 0
+        and fine.values.turns >= 2
+    )
 
 
 def _before(place: _DmxPlace) -> _DmxPlace:

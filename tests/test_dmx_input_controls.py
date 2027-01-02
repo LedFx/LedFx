@@ -135,6 +135,18 @@ async def test_a_button_is_pressed_once_however_it_trembles(ledfx: MagicMock) ->
         assert ledfx.devices.lights_off is is_off, value
 
 
+async def test_a_button_that_is_down_at_the_start_has_to_come_up_first(
+    ledfx: MagicMock,
+) -> None:
+    set_up(ledfx, 1, OFF)
+    for value in (255, 250, 110, 130, 255):
+        await send(ledfx, value)
+    assert not ledfx.devices.lights_off
+    await send(ledfx, 0)
+    await send(ledfx, 255)
+    assert ledfx.devices.lights_off
+
+
 async def test_lights_off_while_a_button_is_held(ledfx: MagicMock) -> None:
     set_up(ledfx, 1, OFF_WHILE_HELD)
     for value, is_off in ((0, False), (255, True), (97, True), (96, False)):
@@ -154,6 +166,10 @@ async def test_a_button_that_is_held_as_the_desk_goes(
     clock.now += 6
     desk._process()
     assert ledfx.devices.lights_off is hold
+    await send(ledfx, 255)  # it is held still
+    assert ledfx.devices.lights_off is hold
+    clock.now += 6
+    desk._process()
     await send(ledfx, 0)
     assert not ledfx.devices.lights_off
 
@@ -251,6 +267,20 @@ async def test_a_light_that_keeps_the_desk_off_shows_no_pad(ledfx: MagicMock) ->
     await send(ledfx, 0)
     await send(ledfx, 255)
     assert bird.color_override is None
+    assert outcome(ledfx, 1) == Outcome.NOT_NOW
+
+
+async def test_a_pad_of_a_hand_on_a_light_that_keeps_the_desk_off(
+    ledfx: MagicMock,
+) -> None:
+    set_up(ledfx, 1, PAD)
+    ledfx.virtuals.set_dmx_paused(BIRD, True)
+    ledfx.venues.activate_override(PAD_SET, 1)
+    shown = ledfx.virtuals.get(BIRD).color_override
+    await send(ledfx, 0)
+    await send(ledfx, 255)
+    assert ledfx.virtuals.get(BIRD).color_override == shown
+    assert ledfx.venues.active_pad(PAD_SET) == 1
     assert outcome(ledfx, 1) == Outcome.NOT_NOW
 
 

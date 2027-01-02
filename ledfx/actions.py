@@ -219,22 +219,25 @@ class Button:
                 follows = when_pressed == "follow"
                 ledfx.devices.set_lights_off(follows or not ledfx.devices.lights_off)
             case PressPad() as pad:
-                if self._by_dmx and ledfx.venues.is_paused(pad.pad_set_id):
-                    return NOT_NOW
-                self._press_pad(pad)
+                return self._press_pad(pad)
             case _:
                 assert_never(self.action)
         return DONE
 
-    def _press_pad(self, pad: PressPad) -> None:
+    def _press_pad(self, pad: PressPad) -> Result:
         venues = self._ledfx.venues
+        if self._by_dmx and venues.is_paused(pad.pad_set_id):
+            return NOT_NOW
         is_on = venues.active_pad(pad.pad_set_id) == pad.pad_index
         if is_on and pad.when_pressed == "switch":
+            if self._by_dmx and not venues.may_dmx_clear(pad.pad_set_id):
+                return NOT_NOW
             venues.clear_override(pad.pad_set_id)
         else:
             self._pad = PadPress.make(
                 venues, pad.pad_set_id, pad.pad_index, by_dmx=self._by_dmx
             )
+        return DONE
 
     def let_go(self) -> None:
         """The button is up again. Only what follows it changes."""
