@@ -2348,6 +2348,46 @@ async def test_the_loop_does_not_wait_for_a_frame_that_is_drawn(
     assert draft.effect.is_active is (what != "end")
 
 
+@pytest.mark.parametrize("is_deleted", [True, False])
+async def test_nor_does_it_for_a_color_that_only_the_settings_of_a_light_have(
+    core: MagicMock, is_deleted: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sea = core.palette.colors.create("Sea", "#0000ff").id
+    core.virtuals.set_effect(BIRD, "rainbow", cfg({"background_color": sea}))
+    core.virtuals.set_effect(BIRD, "energy", cfg({}))
+    draft = await core.drafts.create(
+        _solid("#000000"),
+        duration_s=60,
+        virtual_id=BIRD,
+        as_on_light=EffectOnLight(BIRD, "rainbow"),
+    )
+    await core.drafts.change(draft.id, virtual_id=None, shape=STRIP)
+    old, version = draft.effect, draft.effect.running
+    is_drawn, go_on = threading.Event(), threading.Event()
+    on = version.on
+
+    def hangs(grid: Grid) -> Program:
+        is_drawn.set()
+        assert go_on.wait(10)
+        return on(grid)
+
+    _draw_with(monkeypatch, version, hangs)
+    _watch(core, draft)
+    await _until(is_drawn.is_set)
+    began = time.perf_counter()
+    if is_deleted:
+        core.palette.colors.delete(sea)
+    else:
+        core.palette.colors.update(sea, value="#00ff00")
+        core.drafts.redraw_users_of(sea)
+    assert time.perf_counter() - began < 1
+    now = "#0000ff" if is_deleted else "#00ff00"
+    assert draft.effect.config.background_color == now
+    go_on.set()
+    await _until(lambda: not old.is_active)
+    assert draft.effect.is_active
+
+
 @pytest.mark.parametrize(("fps", "drawn"), [(2, 10), (30, 30), (120, 60)])
 async def test_its_time_for_a_frame_is_that_of_the_rate_it_is_drawn_at(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch, fps: int, drawn: int

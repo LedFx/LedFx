@@ -627,7 +627,8 @@ class Drafts:
         assert_loop_thread(self._ledfx.loop)
         for draft in self._drafts.values():
             if draft.effect.uses_palette_entry(palette_id):
-                draft.effect.update_config({}, is_told=False)
+                with self._between_frames(draft):
+                    draft.effect.update_config({}, is_told=False)
             if palette_id in palette_ids(draft.description):
                 version = version_of(draft.description, self._ledfx.palette)
                 before = draft.effect.status
@@ -662,7 +663,8 @@ class Drafts:
         kept = {name: value for name, now in settings.items() if now == palette_id}
         draft.as_on_light = virtual_id, {**settings, **kept}
         if draft.effect.uses_palette_entry(palette_id):
-            draft.effect.update_config(kept, is_told=False)
+            with self._between_frames(draft):
+                draft.effect.update_config(kept, is_told=False)
 
     @contextmanager
     def _checking(self, description: Description) -> Generator[_Sent, None, None]:
