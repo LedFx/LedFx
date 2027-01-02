@@ -17,6 +17,7 @@ from ledfx.effects import Effect, EffectRegistry, is_usable_as_layer
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.blender import Blender
 from ledfx.effects.temporal import TemporalEffect
+from ledfx.effects.twod import Twod
 from ledfx.virtuals import Virtual
 from tests.test_every_effect_at_two_frame_rates import (
     BLOCKS_A_SECOND,
@@ -53,6 +54,11 @@ def effect_types() -> list[str]:
         for effect_type, effect_class in registry.classes().items()
         if is_usable_as_layer(effect_class)
     )
+
+
+def matrix_effects() -> list[str]:
+    classes = EffectRegistry(fake_ledfx()).classes()
+    return [name for name in effect_types() if issubclass(classes[name], Twod)]
 
 
 @pytest.fixture
@@ -190,10 +196,12 @@ def _assert_same(
     light: Virtual,
     parts: Mapping[str, EffectPart],
     settings: Mapping[str, object],
+    in_layers: Mapping[str, EffectPart] | None = None,
 ) -> Frames:
+    """in_layers: the effects as layers, if they have other settings there."""
     clock = Clock(monkeypatch)  # before they start: each remembers when it did
     blender = _blender(ledfx, light, parts, settings)
-    layers = _as_layers(ledfx, light, parts, settings)
+    layers = _as_layers(ledfx, light, in_layers or parts, settings)
     of_blender, of_layers = _film(
         ledfx,
         monkeypatch,
@@ -242,3 +250,24 @@ def test_every_setting_of_the_mask_on_every_shape(
     parts = {**USUAL, "background": EffectPart(type="plasma2d")}
     frames = _assert_same(ledfx, monkeypatch, light, parts, settings)
     assert frames.any()
+
+
+@pytest.mark.parametrize("place", PARTS)
+@pytest.mark.parametrize("mode", ["additive", "overwrite"])
+@pytest.mark.parametrize("effect_type", matrix_effects())
+def test_a_background_that_a_blender_left_out_is_black_in_a_layer(
+    ledfx: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    effect_type: str,
+    mode: str,
+    place: str,
+) -> None:
+    """As the page turns a Blender into layers: ui/src/lib/builder/from-blender.ts."""
+    config = {"background_color": "#402010", "background_mode": mode}
+    # Waterfall draws it itself, so a Blender shows it.
+    is_left_out = mode == "additive" and effect_type != "waterfall2d"
+    black = {**config, "background_color": "#000000"} if is_left_out else config
+    parts = {**USUAL, place: EffectPart(type=effect_type, config=config)}
+    in_layers = {**USUAL, place: EffectPart(type=effect_type, config=black)}
+    light = _light(ledfx, 16, 24)
+    _assert_same(ledfx, monkeypatch, light, parts, {}, in_layers)

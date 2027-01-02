@@ -32,6 +32,29 @@ test('both are as dark as the Blender made them, and the mask stays as it is', (
 	expect(foreground!.mask!.effect!.config!.brightness).toBe(0.8);
 });
 
+test('a background that the Blender never showed stays out of sight', () => {
+	const red = { background_color: '#ff0000' };
+	const additive = { ...red, background_mode: 'additive' };
+	const overwrite = { ...red, background_mode: 'overwrite' };
+	const look = asLayers(
+		blender(
+			{},
+			{
+				mask: { type: 'texter2d', config: additive },
+				foreground: { type: 'texter2d', config: overwrite },
+				background: { type: 'waterfall2d', config: additive }
+			}
+		)
+	)!;
+	const [foreground, background] = look.layers;
+	expect(foreground!.mask!.effect!.config).toMatchObject({ background_color: '#000000' });
+	expect(foreground!.effect!.config).toMatchObject(overwrite);
+	expect(background!.effect!.config).toMatchObject(additive); // it draws that itself
+	// Nor is it of a strip's effect, whose background did show.
+	const strip = asLayers(blender({}, { background: { type: 'rainbow', config: red } }))!;
+	expect(strip.layers[1]!.effect!.config).toMatchObject(red);
+});
+
 test('one that still misses an effect is not turned into layers', () => {
 	expect(asLayers(blender({}, { background: null }))).toBeUndefined();
 });

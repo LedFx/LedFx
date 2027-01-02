@@ -3,7 +3,7 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { faults } from './fixtures/faults';
 import { DESK, expect, lights, PANEL, read, SHELF, test } from './fixtures/ledfx';
-import { isLit } from './fixtures/pixels';
+import { isLit, pixels } from './fixtures/pixels';
 import { m } from '../src/lib/paraglide/messages.js';
 import { ledfxTexts, quoted, typeName } from './fixtures/names';
 
@@ -191,6 +191,40 @@ test('a Blender becomes layers, and stays as it is until they are saved', async 
 		'plasma2d',
 		'texter2d'
 	]);
+	await run(request, PANEL, 'rainbow');
+	expect(await request.delete(`/api/v2/effects/${type}`)).toBeOK();
+});
+
+test('a Blender as layers shows the same picture, also with a background that it left out', async ({
+	page,
+	request
+}) => {
+	// Nothing in it moves.
+	const still = { speed_option_1: 0, multiplier: 0, background_mode: 'additive' };
+	const word = (text: string, color: string, background: string) => ({
+		type: 'texter2d',
+		config: { ...still, text, text_color: color, background_color: background }
+	});
+	await blend(request, {
+		mask: word('I', '#ffffff', '#606060'),
+		foreground: word('H', '#ff0000', '#004000'),
+		background: word('O', '#0000ff', '#404000')
+	});
+	await page.goto(`/#/lights/${PANEL}`);
+	const preview = page.getByLabel(m.light_preview_label({ name: 'Panel' }), { exact: true });
+	await expect.poll(() => isLit(preview)).toBe(true);
+	await page.waitForTimeout(1000); // the change from the effect before is over
+	const before = await pixels(preview);
+
+	await settings(page).getByRole('button', { name: m.turn_into_layers() }).click();
+	await page.getByRole('button', { name: m.action_save(), exact: true }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('textbox').fill('Same picture');
+	await dialog.getByRole('button', { name: m.action_save(), exact: true }).click();
+	await expect(settings(page).getByRole('heading', { name: 'Same picture' })).toBeVisible();
+	await expect.poll(() => pixels(preview)).toBe(before);
+
+	const { type } = await effectOf(request, PANEL);
 	await run(request, PANEL, 'rainbow');
 	expect(await request.delete(`/api/v2/effects/${type}`)).toBeOK();
 });
