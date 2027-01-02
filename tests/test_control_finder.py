@@ -123,7 +123,12 @@ def moving_light(now: float) -> dict[str, int]:
     return {"c1": place >> 8, "c2": place & 0xFF}
 
 
+def one_rgb_lamp(now: float) -> dict[str, int]:
+    return {name: value for name, value in rainbow(now).items() if name < "c4"}
+
+
 PROGRAMS = [
+    one_rgb_lamp,
     chase,
     chase_with_gaps,
     rainbow,

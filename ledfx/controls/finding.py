@@ -252,9 +252,9 @@ class ControlFinder:
                 if is_recent[channel]:
                     is_new_one = bool(is_new[channel])
                     moving.append(_Suspect(place, count, is_new_one, is_program))
-        # One that moves by itself can only be it when nothing else moves: itself, and the
-        # other half of a fader with 16 bits on either side.
-        if len(runs) > 3:
+        # One that moves by itself can only be it when nothing else moves, but for the other
+        # half of a fader with 16 bits.
+        if len(runs) > 2:
             moving = [one for one in moving if not one.is_program]
         if len(moving) > _MOST:
             return [one._replace(is_unsure=True) for one in moving]
@@ -280,6 +280,8 @@ class ControlFinder:
             (source, key._replace(channel=channel))
             for channel in range(key.channel - 1, key.channel + 2)
         }
+        if beside <= runs.keys():
+            beside = {one.place}  # three in a row are an RGB lamp, say
         others = counts.copy()
         for place in beside & runs.keys():
             others.remove(runs[place])
