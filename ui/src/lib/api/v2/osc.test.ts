@@ -54,7 +54,10 @@ test('reads what comes in, and why a port does not listen', () => {
 				last_heard_at: '2027-01-01T10:00:00.500Z',
 				outcome: 'failed',
 				why,
-				mappings: []
+				mappings: [
+					{ control_mapping_id: 'ctl_a', outcome: 'switched_off', why: null },
+					{ control_mapping_id: 'ctl_b', outcome: 'failed', why }
+				]
 			}
 		],
 		unreadable: 1,
@@ -70,7 +73,8 @@ test('reads what comes in, and why a port does not listen', () => {
 				times: 2,
 				at: Date.parse('2027-01-01T10:00:00.500Z'),
 				outcome: 'failed',
-				why: why.reason
+				why: why.reason,
+				link: 'ctl_b'
 			}
 		],
 		unreadable: 1,

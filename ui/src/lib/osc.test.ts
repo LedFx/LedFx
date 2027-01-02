@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { Finder, rangeOf, shareOf } from './osc';
+import { Finder, isInTheWay, rangeOf, shareOf } from './osc';
 
 /** What LedFx says it heard, newest first: each message, when (in seconds) and how often. */
 const heard = (...all: [message: string, at: number, times: number][]) =>
@@ -50,4 +50,21 @@ test('a value is a share of the range, also of one that is upside down', () => {
 	expect(shareOf(50, { atBottom: 0, atTop: 100 })).toBe(0.5);
 	expect(shareOf(25, { atBottom: 100, atTop: 0 })).toBe(0.75);
 	expect(shareOf(300, { atBottom: 0, atTop: 100 })).toBe(1);
+});
+
+test('a fader can do several things, and a button one', () => {
+	const brightness = { does: 'brightness', light: null } as const;
+	const speed = { does: 'slider', light: 'x', slider: { setting: 'speed', effect: null } } as const;
+	const scene = { does: 'scene', light: null } as const;
+	const notChosen = { light: null };
+	expect(isInTheWay(brightness, brightness)).toBe(true);
+	expect(isInTheWay(speed, { ...speed })).toBe(true);
+	expect(isInTheWay(scene, brightness)).toBe(true);
+	expect(isInTheWay(speed, scene)).toBe(true);
+	expect(isInTheWay(notChosen, scene)).toBe(true);
+	expect(isInTheWay(notChosen, speed)).toBe(false);
+	expect(isInTheWay(brightness, speed)).toBe(false);
+	expect(isInTheWay(brightness, { ...brightness, light: 'x' })).toBe(false);
+	expect(isInTheWay(speed, { ...speed, slider: { setting: 'blur', effect: null } })).toBe(false);
+	expect(isInTheWay(speed, { ...speed, slider: { setting: 'speed', effect: 'scan' } })).toBe(false);
 });

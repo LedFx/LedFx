@@ -1,7 +1,8 @@
 // What sends OSC messages to LedFx: which button or fader somebody uses now, and its range.
 
 /** What a button or a fader can do. */
-export type OscDoes = 'scene' | 'playlist' | 'next' | 'stop' | 'off' | 'pad' | 'brightness' | 'slider';
+export type OscDoes =
+	'scene' | 'playlist' | 'next' | 'stop' | 'off' | 'pad' | 'brightness' | 'slider';
 
 interface Came {
 	message: string;
@@ -61,3 +62,25 @@ export function rangeOf(low: number, high: number): OscRange {
 /** Where in its range a fader is, from 0 to 1. */
 export const shareOf = (value: number, { atBottom, atTop }: OscRange) =>
 	Math.min(1, Math.max(0, (value - atBottom) / (atTop - atBottom)));
+
+const FADER: ReadonlySet<OscDoes | undefined> = new Set<OscDoes>(['brightness', 'slider']);
+export const isForFader = (does: OscDoes | undefined) => FADER.has(does);
+
+interface Moves {
+	/** Not chosen yet. */
+	does?: OscDoes;
+	light: string | null;
+	slider?: { setting: string; effect: string | null };
+}
+
+/** Whether these two can't both be on one button or fader: a button does one thing, and a fader none twice. */
+export function isInTheWay(one: Moves, other: Moves): boolean {
+	if (one.does === undefined) return !isForFader(other.does);
+	if (!isForFader(one.does) || !isForFader(other.does)) return true;
+	return (
+		one.does === other.does &&
+		one.light === other.light &&
+		one.slider?.setting === other.slider?.setting &&
+		one.slider?.effect === other.slider?.effect
+	);
+}

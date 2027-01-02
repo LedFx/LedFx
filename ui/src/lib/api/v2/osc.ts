@@ -1,6 +1,6 @@
 // What the buttons and faders of a program or a desk do in LedFx, by the OSC message that each sends.
 // It is the same for all integrations that hear them.
-import type { OscDoes, OscRange } from '$lib/osc';
+import { isForFader, type OscDoes, type OscRange } from '$lib/osc';
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
 import type { PlaylistId, SceneId, VenueId, VirtualId } from '../types';
@@ -39,8 +39,10 @@ export interface OscHeard {
 	/** When it came last, in milliseconds. */
 	at: number;
 	outcome: Schemas['Outcome'];
-	/** Why it failed, in a sentence for people. */
+	/** Why it failed or did nothing, in a sentence for people. */
 	why?: string;
+	/** The link that this is about, if it has one: of several, the first with this outcome. */
+	link?: string;
 }
 export interface OscLive {
 	/** Why LedFx can't listen there. */
@@ -142,22 +144,24 @@ function actionOf(draft: OscDraft): Action {
 
 export function bodyOf(draft: OscDraft): Body {
 	const { message, active, atBottom, atTop } = draft;
-	const isFader = draft.does === 'brightness' || draft.does === 'slider';
-	const range = isFader ? { sends_at_bottom: atBottom, sends_at_top: atTop } : {};
+	const range = isForFader(draft.does) ? { sends_at_bottom: atBottom, sends_at_top: atTop } : {};
 	return { control: { type: 'osc', message, ...range }, active, action: actionOf(draft) };
 }
 
 export function liveOf(live: Schemas['LiveOsc']): OscLive {
 	return {
 		ports: { UDP: live.udp.why_not?.reason, TCP: live.tcp.why_not?.reason },
-		messages: live.messages.map(({ message, value, times, last_heard_at, outcome, why }) => ({
-			message,
-			value,
-			times,
-			at: Date.parse(last_heard_at),
-			outcome,
-			why: why?.reason
-		})),
+		messages: live.messages.map(
+			({ message, value, times, last_heard_at, outcome, why, mappings }) => ({
+				message,
+				value,
+				times,
+				at: Date.parse(last_heard_at),
+				outcome,
+				why: why?.reason,
+				link: mappings.find((mapping) => mapping.outcome === outcome)?.control_mapping_id
+			})
+		),
 		unreadable: live.unreadable,
 		leftOut: live.left_out,
 		isTcpWithoutFrames: live.tcp_without_frames

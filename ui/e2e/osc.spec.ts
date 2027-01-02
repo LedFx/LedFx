@@ -231,6 +231,55 @@ test('a message that nothing is set up for can be added at once', async ({ page,
 	await request.delete(path);
 });
 
+test('a fader that does several things says which it did', async ({ page, request }) => {
+	const { part, path, rows, dialog, save, pick } = await open(page, request);
+	const shelf = 'Shelf strip';
+	const slider = { type: 'effect_slider', virtual_id: SHELF, setting: 'blur' };
+	const control = { type: 'osc', message: '/fader' };
+	const add = async (action: object, active = true) =>
+		expect((await request.post(MAPPINGS, { data: { control, action, active } })).status()).toBe(
+			201
+		);
+	await add({ type: 'brightness', virtual_id: SHELF }, false);
+	await add({ ...slider, effect_type: 'scan' });
+	const brightness = m.osc_links_brightness({ name: shelf });
+	const blur = m.osc_links_slider({ setting: 'Blur', name: shelf });
+	const onlyWithScan = m.osc_links_slider_only_with({
+		moves: blur,
+		effect: typeName('effect', 'scan')
+	});
+	await expect(rows).toContainText([brightness, onlyWithScan]);
+
+	const before = (await read(request, `/api/v2/virtuals/${SHELF}`)).effect;
+	const run = async (type: string) =>
+		expect((await request.put(`/api/v2/virtuals/${SHELF}/effect`, { data: { type } })).ok()).toBe(
+			true
+		);
+	await run('rainbow');
+	const phone = startOscSender(PORT);
+	// What the page has with its first list isn't new to it.
+	await expect(part).toContainText('/clock');
+	phone.send('/fader', 0.5);
+	await expect(part).toContainText(m.osc_links_not_now());
+	await run('scan');
+	phone.send('/fader', 0.6);
+	await expect(part).toContainText(m.osc_links_did_slider({ name: onlyWithScan }));
+
+	// The other one can be changed beside it, but not to what is there already.
+	await choose(page, brightness, m.action_change_more(), part);
+	await expect(save).toBeEnabled();
+	await pick(m.shared_lights(), m.shared_all_lights());
+	await save.click();
+	await expect(dialog).toBeHidden();
+	await expect(rows).toContainText([m.osc_links_all_brightness(), onlyWithScan]);
+
+	phone.stop();
+	await request.delete(path);
+	await request.put(`/api/v2/virtuals/${SHELF}/effect`, {
+		data: { type: before.type, config: before.config }
+	});
+});
+
 test('what comes in moves nothing that somebody is about to press', async ({ page, request }) => {
 	const { part, path, rows } = await open(page, request);
 	await request.post(MAPPINGS, {

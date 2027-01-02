@@ -29,8 +29,8 @@
 		/** What LedFx heard, newest first. Not there until it has told. */
 		heard: OscHeard[] | undefined;
 		isListening: boolean;
-		/** What else has this message. */
-		takenBy: (message: string) => string | undefined;
+		/** What else has its message, and can't be beside it. */
+		takenBy: (link: OscDraft) => string | undefined;
 		save: (link: OscDraft) => Promise<void>;
 	}
 	let {
@@ -122,7 +122,9 @@
 		// A 0 is a button that somebody let go of by now.
 		return last.value === 0 ? m.osc_link_dialog_found() : m.osc_link_dialog_found_value({ value });
 	});
-	const takenName = $derived(now.message === '' ? undefined : takenBy(now.message.trim()));
+	const takenName = $derived(
+		now.message === '' ? undefined : takenBy({ ...now, message: now.message.trim() })
+	);
 	const venue = $derived(now.venue && ledfx.venue(now.venue));
 
 	/** It was for something that has been removed since. */
