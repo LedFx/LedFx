@@ -71,13 +71,13 @@ test('no way back to a light that is gone', async () => {
 
 test('there is one note at a time, and what matters most comes first', () => {
 	// The second one is for what comes below the buttons.
-	const note = () => screen.getAllByRole('status').at(-1);
+	const note = () => screen.getAllByRole('status').at(-1)!.textContent!.trim();
 	show({ isStale: true, slowed: 'half_size', isDark: true });
-	expect(note()).toHaveTextContent(m.draft_bar_stale(SHELF));
+	expect(note()).toBe(m.draft_bar_stale(SHELF));
 	show({ slowed: 'half_size', isDark: true });
-	expect(note()).toHaveTextContent(m.draft_bar_dark(SHELF));
+	expect(note()).toBe(m.draft_bar_dark(SHELF));
 	show({ isOn: false, slowed: 'half_size', isOnScreen: true });
-	expect(note()).toHaveTextContent(m.draft_bar_coarser());
+	expect(note()).toBe(m.draft_bar_coarser());
 });
 
 test('the slowest layer is named only while the draft is slowed down', () => {

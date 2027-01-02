@@ -892,3 +892,33 @@ test('the settings of a chosen effect come at once with its presets', async ({ p
 	await expect(presets).toBeVisible();
 	expect((await again()).settings).toHaveLength(1);
 });
+
+test('the list of effects that somebody opened again stays open', async ({ page }) => {
+	let answer = () => {};
+	const isAsked = new Promise<void>((done) => (answer = done));
+	await page.route(/\/api\/v2\/.*plasma2d\/presets/, async (route) => {
+		await isAsked;
+		await route.continue();
+	});
+	await open(page);
+	await page.getByRole('button', { name: m.editor_layout_show_layers() }).click();
+	await page.getByRole('button', { name: m.layer_list_add() }).click();
+	await page
+		.getByRole('menuitem', { name: new RegExp(`^${ledfxTexts.schemas_node_effect_name}`) })
+		.click();
+	const [SMOKE, PLASMA] = [typeName('effect', 'smoke2d'), typeName('effect', 'plasma2d')];
+	const change = (name: string) =>
+		page.getByRole('button', { name: `${name} ${m.action_change()}`, exact: true });
+	await page.getByRole('button', { name: SMOKE, exact: true }).click();
+	await change(SMOKE).click();
+	await page.getByRole('button', { name: PLASMA, exact: true }).click();
+	await page.getByRole('button', { name: m.light_page_back({ name: SMOKE }) }).click();
+	await change(PLASMA).click();
+	const answered = page.waitForResponse(/plasma2d\/presets/);
+	answer();
+	await answered;
+	const list = page.getByRole('heading', { name: m.part_row_choose() });
+	await expect(list).toBeFocused();
+	await page.waitForTimeout(200);
+	await expect(list).toBeVisible();
+});
