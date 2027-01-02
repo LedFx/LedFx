@@ -225,7 +225,7 @@ def test_only_another_picture_begins_anew(
     assert effect.frames is not first_frames
     assert getattr(effect, place) == 3
 
-    effect.update_config({"image_location": "builtin://test-pattern.png"})
+    effect.update_config({"image_location": "builtin://waves.webp"})
     effect.do_once()
     loading.load_all()
     assert getattr(effect, place) == 0
