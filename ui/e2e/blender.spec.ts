@@ -396,6 +396,42 @@ test('a light that had no Blender doesn’t offer one, and a search leads on', a
 	expect(await request.delete(`/api/v2/effects/${type}`)).toBeOK();
 });
 
+test('a second press doesn’t copy “Blend two effects” twice, whatever is chosen meanwhile', async ({
+	page,
+	request
+}) => {
+	await run(request, PANEL, 'rainbow');
+	await request.delete(`/api/v2/virtuals/${PANEL}/effect-history/blender`);
+	const answer = Promise.withResolvers<void>();
+	let copies = 0;
+	await page.route('**/api/v2/effects', async (route) => {
+		if (route.request().method() !== 'POST') return route.fallback();
+		copies += 1;
+		await answer.promise;
+		await route.continue();
+	});
+	await page.goto(`/#/lights/${PANEL}`);
+	const recipes: { id: string; name: string }[] = await read(request, '/api/v2/effect-recipes');
+	const { name } = recipes.find(({ id }) => id === 'blend-two-effects')!;
+	const search = page.getByRole('searchbox', { name: m.effect_picker_search() });
+	const card = page.getByRole('button').filter({ hasText: name });
+	await search.fill('mix');
+	await card.click();
+	await expect.poll(() => copies).toBe(1);
+	await search.fill('plasma');
+	await offered(page, 'plasma2d').click();
+	await expect(offered(page, 'plasma2d')).toHaveAttribute('aria-busy', 'false');
+	await expect(offered(page, 'plasma2d')).toHaveAttribute('aria-pressed', 'true');
+	await search.fill('mix');
+	await card.click();
+	answer.resolve();
+	await expect(settings(page).getByRole('heading', { name, exact: true })).toBeVisible();
+	expect(copies).toBe(1);
+	const { type } = await effectOf(request, PANEL);
+	await run(request, PANEL, 'rainbow');
+	expect(await request.delete(`/api/v2/effects/${type}`)).toBeOK();
+});
+
 test('whoever tries another effect finds their Blender again', async ({ page, request }) => {
 	await blend(request);
 	await page.goto(`/#/lights/${PANEL}`);

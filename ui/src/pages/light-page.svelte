@@ -191,12 +191,15 @@
 
 	const start = (type: string) => run(type, ledfx.effectName(type), async () => type);
 	/** As a new effect of one's own. */
+	let isCopying = false;
 	async function startCopy({ id, name, definition }: EffectRecipe) {
-		if (starting) return; // a second press would save a second one
+		if (isCopying) return; // a second press would save a second one
+		isCopying = true;
 		await run(id, name, () => {
 			const taken = [...ledfx.effectTypes, ...ledfx.savedEffects].map((each) => each.name);
 			return ledfx.api.addSavedEffect(freeName(name, taken), definition);
 		});
+		isCopying = false;
 	}
 	async function run(what: string, name: string, typeOf: () => Promise<string>) {
 		starting = what;
