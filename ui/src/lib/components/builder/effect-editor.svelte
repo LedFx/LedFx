@@ -4,10 +4,11 @@
 	import { toast } from 'svelte-sonner';
 	import type { SavedEffect, Use, Virtual, VirtualId } from '$lib/api/types';
 	import { DraftSession } from '$lib/builder/draft-session.svelte';
+	import { BLENDER } from '$lib/builder/from-blender';
 	import { History } from '$lib/builder/history.svelte';
 	import { same, withDials, type Look } from '$lib/builder/look';
 	import type { Signal } from '$lib/builder/signals';
-	import { forgetWork, keepWork, TURNED, workOn, type Work } from '$lib/builder/unsaved-work';
+	import { forgetWork, keepWork, turnedOn, workOn, type Work } from '$lib/builder/unsaved-work';
 	import { errorsOf, fromDefinition, toDefinition } from '$lib/builder/wire';
 	import ChooseLight from '$lib/components/choose-light.svelte';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
@@ -75,9 +76,9 @@
 		}))
 	);
 	/** The light whose Blender it was. */
-	const wasOn = untrack(() => turned?.light);
+	const wasOn = untrack(() => turned && first.id);
 	/** Where its work is kept. Not with that on another new one, which would be lost. */
-	const kept = id ?? (wasOn && TURNED);
+	const kept = id ?? (wasOn && turnedOn(wasOn));
 	const history = new History(untrack(() => base.start));
 	const isUnsaved = $derived(history.value !== base.start);
 	untrack(() => {
@@ -104,7 +105,7 @@
 		id ?? null,
 		untrack(() => (asked ? first.id : null)),
 		untrack(() => ({ pixels: first.pixel_count, rows: rowsOf(first) })),
-		wasOn
+		wasOn && { light: wasOn, type: BLENDER }
 	);
 	onDestroy(() => session.close());
 	/** Whether the light was to show it, at any time. */
@@ -131,8 +132,7 @@
 		if (isUnsaved || wasOn)
 			keepWork(kept, {
 				from: base.effect.definition,
-				now: toDefinition(history.value),
-				light: wasOn
+				now: toDefinition(history.value)
 			});
 		else forgetWork(kept);
 	});

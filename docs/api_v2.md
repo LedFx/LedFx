@@ -274,7 +274,7 @@ Effects, and how people build their own:
 | `POST /effects/validate` | Check a definition without saving it |
 | `GET /effect-node-types` | What a definition can be made of: the types of node with their settings and defaults, and what a setting can follow in the sound |
 | `GET /effect-recipes` | Ready-made definitions to start from. Save a copy to use one |
-| `GET`, `POST /effect-drafts` | List the effects that are being made, or start one, on a light: `{"definition": {…}, "virtual_id": "vrt_7k2m9x4qwe"}`, or without one: `{"definition": {…}, "shape": {"pixel_count": 256, "rows": 16}}`. With `"as_on_light": true` that light keeps the brightness, `flip` and the other settings that every effect has, also once the draft is saved as a new effect |
+| `GET`, `POST /effect-drafts` | List the effects that are being made, or start one, on a light: `{"definition": {…}, "virtual_id": "vrt_7k2m9x4qwe"}`, or without one: `{"definition": {…}, "shape": {"pixel_count": 256, "rows": 16}}`. With `"as_on_light": {"virtual_id": "vrt_7k2m9x4qwe", "type": "blender"}` that light keeps the brightness, `flip` and the other settings that every effect has, as they are in its Blender, also once the draft is saved as a new effect |
 | `GET`, `PATCH`, `DELETE /effect-drafts/{draft_id}` | Read a draft and how it runs, change or renew it, or end it. `virtual_id` shows it on another light, or on none (`null`) |
 | `POST /effect-drafts/{draft_id}/save` | Save a draft as a new effect (`{"name": "My bass wave"}`) or in place of a saved one (`{"effect_id": "eff_8k3q2m9xwz"}`), and end it |
 

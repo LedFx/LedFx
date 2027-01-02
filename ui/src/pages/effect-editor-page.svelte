@@ -6,7 +6,7 @@
 	import { takeAsked } from '$lib/builder/asked';
 	import { emptyLook, same } from '$lib/builder/look';
 	import { lookOn } from '$lib/builder/on-light';
-	import { forgetWork, TURNED, workOn, type Work } from '$lib/builder/unsaved-work';
+	import { forgetWork, turnedOn, workOn, type Work } from '$lib/builder/unsaved-work';
 	import { fromDefinition, toDefinition } from '$lib/builder/wire';
 	import EffectEditor from '$lib/components/builder/effect-editor.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
@@ -25,13 +25,14 @@
 	/** Of a light's Blender that becomes layers: now, or before the browser closed the page. */
 	const turned = untrack((): Work | undefined => {
 		if (type) return;
+		const work = workOn(turnedOn(id));
+		const isChanged = !!work && !same(work.from, work.now);
 		if (asked?.start) {
-			const definition = toDefinition(asked.start) as never;
-			return { from: definition, now: definition, light: id };
+			const from = toDefinition(asked.start) as never;
+			return { from, now: isChanged ? work.now : from };
 		}
-		const work = workOn(TURNED);
-		if (!asked || !work || !same(work.from, work.now)) return work;
-		forgetWork(TURNED); // somebody wants a new one, and nothing was changed in that
+		if (!asked || isChanged) return work;
+		forgetWork(turnedOn(id)); // somebody wants a new one, and nothing was changed in that
 	});
 	const light = $derived(ledfx.virtual(id));
 	const saved = $derived(ledfx.savedEffects.find((each) => each.id === type));

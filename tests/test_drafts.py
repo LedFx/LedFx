@@ -17,7 +17,14 @@ from PIL import Image
 from ledfx import drafts
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import EffectPart, replace_model
-from ledfx.drafts import MAX_DRAFTS, Draft, DraftChanges, DraftSound, LightLost
+from ledfx.drafts import (
+    MAX_DRAFTS,
+    Draft,
+    DraftChanges,
+    DraftSound,
+    EffectOnLight,
+    LightLost,
+)
 from ledfx.effect_builder.description import Description, read_description
 from ledfx.effect_builder.drawing import PictureDrawer
 from ledfx.effect_builder.effect import BuiltEffect, grid_of
@@ -2486,7 +2493,10 @@ async def test_a_blender_looks_the_same_as_a_draft_and_once_that_is_saved(
     before = _picture(bird)
     assert np.any(before)
     draft = await core.drafts.create(
-        _blender_as_layers(core), duration_s=60, virtual_id=BIRD, as_on_light=True
+        _blender_as_layers(core),
+        duration_s=60,
+        virtual_id=BIRD,
+        as_on_light=EffectOnLight(BIRD, "blender"),
     )
     assert _picture(bird) == before
     change = core.drafts.save(draft.id, name="Layers")
@@ -2502,7 +2512,7 @@ async def test_the_settings_of_a_light_stay_with_that_light(core: MagicMock) -> 
     core.virtuals.set_effect(BIRD, "rainbow", cfg({"brightness": 0.5}))
     bird, matrix = (core.virtuals.get_or_raise(light) for light in (BIRD, MATRIX))
     draft = await core.drafts.create(
-        red, duration_s=60, virtual_id=BIRD, as_on_light=True
+        red, duration_s=60, virtual_id=BIRD, as_on_light=EffectOnLight(BIRD, "rainbow")
     )
     assert _next_color(bird) == dimmed
     await core.drafts.change(draft.id, virtual_id=MATRIX)
@@ -2513,19 +2523,42 @@ async def test_the_settings_of_a_light_stay_with_that_light(core: MagicMock) -> 
     core.drafts.save(draft.id, name="Red")
     assert matrix.active_effect.stored_config.as_dict()["brightness"] == 1
 
+    # Also of one that gets to its light later.
+    later = await core.drafts.create(
+        red, duration_s=60, shape=STRIP, as_on_light=EffectOnLight(BIRD, "rainbow")
+    )
+    await core.drafts.change(later.id, virtual_id=BIRD)
+    assert _next_color(bird) == dimmed
 
-async def test_a_light_without_an_effect_has_no_settings_to_take(
-    core: MagicMock,
+
+async def test_a_light_that_is_gone_has_no_settings_to_take(core: MagicMock) -> None:
+    draft = await core.drafts.create(
+        _solid("#ff0000"),
+        duration_s=60,
+        virtual_id=BIRD,
+        as_on_light=EffectOnLight(VirtualId("gone"), "rainbow"),
+    )
+    assert draft.settings_on(BIRD) == {}
+    assert _next_color(_light(core)) == RED
+
+
+@pytest.mark.parametrize("is_replaced", [True, False])
+async def test_a_light_remembers_them_when_that_effect_is_gone(
+    core: MagicMock, is_replaced: bool
 ) -> None:
     bird = _light(core)
     bird.replace_config(replace_model(bird.config, transition_time=5))
     core.virtuals.set_effect(BIRD, "rainbow", cfg({"brightness": 0.5}))
-    core.virtuals.clear_effect(BIRD)
-    assert isinstance(bird.active_effect, DummyEffect)  # the last one fades out
+    if is_replaced:
+        core.virtuals.set_effect(BIRD, "energy", cfg({"brightness": 0.9}))
+    else:
+        core.virtuals.clear_effect(BIRD)
+        assert isinstance(bird.active_effect, DummyEffect)  # the last one fades out
+    like = EffectOnLight(BIRD, "rainbow")
     await core.drafts.create(
-        _solid("#ff0000"), duration_s=60, virtual_id=BIRD, as_on_light=True
+        _solid("#ff0000"), duration_s=60, virtual_id=BIRD, as_on_light=like
     )
-    assert _next_color(bird) == RED
+    assert _next_color(bird) == [127.5, 0.0, 0.0]
 
 
 async def test_a_draft_has_settings_of_its_own_unless_it_is_to_have_the_lights(

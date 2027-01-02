@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ApiError } from '$lib/api/errors';
 import type { VirtualId } from '$lib/api/types';
-import type { EffectDraft } from '$lib/api/v2/effect-drafts';
+import type { EffectDraft, EffectOnLight } from '$lib/api/v2/effect-drafts';
 import { DraftSession } from './draft-session.svelte';
 import type { Definition } from './wire';
 
@@ -15,7 +15,7 @@ const numbered = (width: number): Definition => ({
 });
 
 /** A LedFx that takes everything, unless a test says otherwise. */
-function pretend(on: VirtualId | null = SHELF, like: VirtualId | null = null) {
+function pretend(on: VirtualId | null = SHELF, like?: EffectOnLight) {
 	let revision = 0;
 	const answer = (light: VirtualId | null = SHELF): EffectDraft => ({
 		id: 'drf_1',
@@ -205,15 +205,17 @@ test('nothing is sent until somebody asks for it', async () => {
 
 test('the settings of a light are for that light', async () => {
 	const other = 'vrt_2' as VirtualId;
+	const blender = { light: SHELF, type: 'blender' };
 	for (const [light, asOnLight] of [
-		[SHELF, true],
-		[other, undefined]
+		[SHELF, blender],
+		[other, blender], // it can get there later
+		[null, blender],
+		[SHELF, undefined]
 	] as const) {
-		const { api, session } = pretend(light, SHELF);
+		const { api, session } = pretend(light, asOnLight);
 		session.change(numbered(1));
 		await later();
-		expect(api.startDraft.mock.calls[0]![1]).toMatchObject({ light });
-		expect((api.startDraft.mock.calls[0]![1] as { asOnLight?: boolean }).asOnLight).toBe(asOnLight);
+		expect(api.startDraft.mock.calls[0]![1]).toMatchObject({ light, asOnLight });
 		session.close();
 	}
 });

@@ -18595,9 +18595,15 @@
         "description": "POST /effect-drafts.",
         "properties": {
           "as_on_light": {
-            "description": "For an effect that takes the place of the one on virtual_id: on that light, the draft and the new effect that it is saved as have the settings that every effect has (brightness, flip, mirror, blur and the background) as the light's own effect has them now. On another light they have their defaults",
-            "title": "As on light",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectOnLight"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a new effect that takes the place of this one: on that light, the draft and the effect that it is saved as have the settings that every effect has (brightness, flip, mirror, blur and the background) as this one has them there now, or had them last. On another light they have their defaults"
           },
           "definition": {
             "$ref": "#/components/schemas/EffectDescription-Input",
@@ -24817,6 +24823,30 @@
           "type"
         ],
         "title": "EffectNode_waves",
+        "type": "object"
+      },
+      "EffectOnLight": {
+        "additionalProperties": false,
+        "description": "An effect that a light runs, or ran before.",
+        "properties": {
+          "type": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Type",
+            "type": "string"
+          },
+          "virtual_id": {
+            "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+            "title": "Light",
+            "type": "string",
+            "x-ledfx-enum-source": "virtuals"
+          }
+        },
+        "required": [
+          "virtual_id",
+          "type"
+        ],
+        "title": "EffectOnLight",
         "type": "object"
       },
       "EffectPartBody": {

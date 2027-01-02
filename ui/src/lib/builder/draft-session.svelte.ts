@@ -1,6 +1,6 @@
 import { ApiError, canPass, isGone, messageOf } from '$lib/api/errors';
 import type { VirtualId } from '$lib/api/types';
-import type { DraftSound, EffectDraft, Shape } from '$lib/api/v2/effect-drafts';
+import type { DraftSound, EffectDraft, EffectOnLight, Shape } from '$lib/api/v2/effect-drafts';
 import { m } from '$lib/paraglide/messages.js';
 import { latest } from '$lib/state/latest';
 import type { LedFx } from '$lib/state/ledfx.svelte';
@@ -28,7 +28,7 @@ export class DraftSession {
 	#effect: string | null;
 	#light: VirtualId | null;
 	#shape: Shape;
-	#like: VirtualId | null;
+	#like?: EffectOnLight;
 	#wanted!: Definition;
 	#isClosed = false;
 	#isStarting = false;
@@ -42,15 +42,15 @@ export class DraftSession {
 
 	/**
 	 * effect: the saved one that it is to change, or null for a new one. light: null for none, until show(). shape: to draw it in
-	 * meanwhile. like: the light whose effect it is to replace, so it takes the brightness and such from that,
-	 * there. The draft begins with the first change.
+	 * meanwhile. like: the effect that it is to replace, so it has the brightness and such of that whenever it
+	 * is on its light. The draft begins with the first change.
 	 */
 	constructor(
 		ledfx: Pick<LedFx, 'api' | 'onDraftChanged'>,
 		effect: string | null,
 		light: VirtualId | null,
 		shape: Shape,
-		like: VirtualId | null = null
+		like?: EffectOnLight
 	) {
 		this.#ledfx = ledfx;
 		this.#effect = effect;
@@ -175,7 +175,7 @@ export class DraftSession {
 			light,
 			sound: this.sound,
 			shape: light ? undefined : this.#shape,
-			...(light && light === this.#like && { asOnLight: true })
+			asOnLight: this.#like
 		};
 		this.#isStarting = true;
 		this.#startedOn = light;
