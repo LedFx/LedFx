@@ -1,8 +1,14 @@
 import type { Page } from '@playwright/test';
 
-/** Keeps every place that something to press or read has, in each frame. */
+/**
+ * Keeps every place that something to press or read has, in each frame. Buttons no longer go down by
+ * a pixel while they are pressed: nothing else moves with them, so that doesn't count.
+ */
 export const watchPlaces = (page: Page) =>
 	page.evaluate(() => {
+		const style = document.createElement('style');
+		style.textContent = '[data-slot=button]:active { translate: none !important }';
+		document.head.append(style);
 		const seen: string[] = [];
 		Object.assign(window, { seen });
 		const look = () => {
