@@ -1,6 +1,7 @@
 """An effect goes on from where it is while somebody drags one of its sliders, on the page
 or with a fader: each step is a change of its settings, and is for that setting only."""
 
+from collections.abc import Iterator
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -13,6 +14,8 @@ from ledfx.effects.equalizer2d import Equalizer2d
 from ledfx.effects.fade import FadeEffect
 from ledfx.effects.fire import Fire
 from ledfx.effects.game_of_life import GameOfLifeVisualiser
+from ledfx.effects.gradient import GradientEffect, TemporalGradientEffect
+from ledfx.effects.real_strobe import Strobe
 from ledfx.effects.single_color import SingleColorEffect
 from ledfx.effects.temporal import TemporalEffect
 from ledfx.effects.texter2d import Texter2d
@@ -52,18 +55,28 @@ def change_nothing(effect: Effect) -> None:
     effect.update_config({"brightness": effect.config.brightness})
 
 
-@pytest.mark.parametrize("switches", ["by default", "the other way round"])
-@pytest.mark.parametrize("effect_type", effect_types())
+def effects_to_try() -> Iterator[tuple[str, dict[str, object]]]:
+    """Each type, and settings that it is tried with."""
+    classes = EffectRegistry(fake_ledfx()).classes()
+    for effect_type in effect_types():
+        yield effect_type, {}
+        yield effect_type, other_switches(effect_type)
+        effect_class = classes[effect_type]
+        hidden = effect_class.HIDDEN_KEYS or ()
+        if issubclass(effect_class, GradientEffect) and "gradient_roll" not in hidden:
+            yield effect_type, {"gradient_roll": 5}
+
+
+@pytest.mark.parametrize(("effect_type", "settings"), effects_to_try())
 def test_an_effect_goes_on_while_a_slider_moves(
     ledfx: MagicMock,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
     effect_type: str,
-    switches: str,
+    settings: dict[str, object],
 ) -> None:
     monkeypatch.setattr(AudioService, "min_volume", 0.0)
     # The same chance for both.
     monkeypatch.setattr(np.random, "default_rng", lambda seed=0: new_generator(seed))
-    settings = {} if switches == "by default" else other_switches(effect_type)
 
     left_alone = pictures(ledfx, monkeypatch, effect_type, SLOW, **settings)
     dragged = pictures(
@@ -79,6 +92,23 @@ def test_fade_stays_at_its_color(ledfx: MagicMock) -> None:  # noqa: F811
     fade.idx, fade.forward = 0.4, False
     change_nothing(fade)
     assert (fade.idx, fade.forward) == (0.4, False)
+
+
+def test_a_gradient_that_rolls_goes_on(ledfx: MagicMock) -> None:  # noqa: F811
+    effect = started(ledfx, "gradient", gradient_roll=5)
+    assert isinstance(effect, TemporalGradientEffect)
+    as_set = effect.get_gradient().copy()
+    for _ in range(3):
+        effect.effect_loop()
+    rolled = effect.get_gradient().copy()
+    assert not np.array_equal(rolled, as_set)
+
+    change_nothing(effect)
+    np.testing.assert_array_equal(effect.get_gradient(), rolled)
+    effect.update_config({"gradient_roll": 0})  # its colors are where they are set
+    np.testing.assert_array_equal(effect.get_gradient(), as_set)
+    effect.update_config({"gradient_roll": 5, "gradient": "#0000ff"})
+    assert (effect.get_gradient().T == (0, 0, 255)).all()
 
 
 def test_moving_brightness_stays_where_it_is(ledfx: MagicMock) -> None:  # noqa: F811
@@ -155,6 +185,24 @@ def test_the_peaks_of_another_number_of_bars(ledfx: MagicMock) -> None:  # noqa:
         equalizer.update_config({"bands": bands})
         equalizer.render()
         assert len(equalizer.peaks) == bands + 1
+
+
+def test_strobe_without_steps_has_the_first_color(
+    ledfx: MagicMock,  # noqa: F811
+) -> None:
+    strobe = started(ledfx, "real_strobe", color_step=0.25, color_shift_delay=1)
+    assert isinstance(strobe, Strobe)
+    audio = MagicMock()
+    for second in (10, 12, 14):
+        audio.block_time.return_value = second
+        strobe.audio_data_updated(audio)
+    assert strobe.color_idx == 0.75
+
+    strobe.update_config({"color_step": 0})
+    strobe.audio_data_updated(audio)
+    np.testing.assert_array_equal(
+        strobe.bass_strobe_color, strobe.get_gradient_color(0)
+    )
 
 
 def test_more_or_fewer_sparks(ledfx: MagicMock) -> None:  # noqa: F811

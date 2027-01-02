@@ -188,6 +188,9 @@ class Strobe(AudioReactiveEffect, GradientEffect):
     def config_updated(self, config):
         super().config_updated(config)
         self.color_shift_step = self.config.color_step
+        if self.color_shift_step == 0:  # the first color of the gradient stays
+            self.color_idx = 0.0
+            self.last_color_shift_time = float("-inf")
 
         self.strobe_color = np.array(parse_color(self.config.strobe_color), dtype=float)
         self.strobe_width = self.config.strobe_width
