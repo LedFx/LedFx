@@ -414,6 +414,93 @@ async def test_a_slow_client_gets_each_change_once() -> None:
     ]
 
 
+async def test_a_thing_that_changes_all_the_time_is_told_now_and_then(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Somebody drags a slider. Each notice has the client read the light again."""
+    monkeypatch.setattr(live_connection, "SAME_CHANGE_AFTER_S", 0.2)
+
+    def told(text: str) -> list[tuple[str, str]]:
+        return [(one["id"], one["change"]) for one in json.loads(text)["changes"]]
+
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        connection = server.connections[-1]
+        connection.send_changes(7, [notice("dragged")])
+        assert told(await client.socket.receive_str()) == [("dragged", "changed")]
+        first = asyncio.get_running_loop().time()
+
+        for _ in range(3):
+            connection.send_changes(7, [notice("dragged")])
+            await asyncio.sleep(0)
+        connection.send_changes(7, [notice("another")])
+        assert told(await client.socket.receive_str()) == [("another", "changed")]
+        # The last one comes too, but later.
+        assert told(await client.socket.receive_str(timeout=5)) == [
+            ("dragged", "changed")
+        ]
+        assert asyncio.get_running_loop().time() - first > 0.15
+
+        # That it is gone doesn't wait.
+        connection.send_changes(7, [notice("dragged", "removed")])
+        connection.send_newest(1, b"last")
+        assert told(await client.socket.receive_str()) == [("dragged", "removed")]
+
+
+@pytest.mark.parametrize("meanwhile", ["nothing", "frames", "answers", "other changes"])
+async def test_a_second_change_is_told_soon(meanwhile: str) -> None:
+    """Somebody changes a light in another window just after the first change."""
+    loop = asyncio.get_running_loop()
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        connection = server.connections[-1]
+
+        async def keep_busy() -> None:
+            while True:
+                if meanwhile == "frames":
+                    connection.send_newest(1, b"x" * 10_000)
+                elif meanwhile == "answers":
+                    connection.send(Said(word="x"))
+                elif meanwhile == "other changes":
+                    connection.send_changes(7, [notice("other"), notice(None)])
+                    connection.send_changes(8, [notice("light")])
+                await asyncio.sleep(0.002)
+
+        async def told() -> float:
+            while True:
+                message = await client.socket.receive(timeout=5)
+                if message.type is WSMsgType.TEXT:
+                    text = json.loads(message.data)
+                    if text.get("id") == 7 and "light" in {
+                        one["id"] for one in text["changes"]
+                    }:
+                        return loop.time()
+
+        busy = asyncio.create_task(keep_busy())
+        connection.send_changes(7, [notice("light")])
+        first = await told()
+        await asyncio.sleep(0.1)
+        connection.send_changes(7, [notice("light")])
+        waited = await told() - first
+        busy.cancel()
+
+    assert 0.2 < waited < 1  # no more than 0.25 on a computer that isn't busy
+
+
+def test_a_notice_is_due_when_its_timer_ends(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A timer ends up to one step of the clock early: 15.6 ms on Windows."""
+    monkeypatch.setattr(live_connection, "CLOCK_STEP_S", 0.0156)
+    waiting = live_connection.WaitingNotices()
+    waiting.add([notice("light")])
+    assert waiting.take(10.0) == [notice("light")]
+    waiting.add([notice("light")])
+    due = waiting.next_at()
+    assert due == pytest.approx(10.25)
+    assert waiting.take(due - 0.02) == []
+    assert waiting.take(due - 0.015) == [notice("light")]
+    assert waiting.next_at() is None
+
+
 async def test_a_slow_client_gets_the_newest_of_each_stream() -> None:
     async with serve_live(make_core(), ROUTERS) as server:
         client = await stalled(server)
