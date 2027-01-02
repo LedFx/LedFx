@@ -429,6 +429,7 @@ async def test_a_frame_that_is_left_out_does_not_count_as_a_quick_one(
 ) -> None:
     clock = _Clock()
     monkeypatch.setattr(timeit, "default_timer", clock)
+    monkeypatch.setattr(time, "thread_time", clock)
     built = _run(core, matrix, _shows("plasma2d"))
     _take_time(monkeypatch, clock, built.whole_effects["a"], 0.03)
     while built.pace is Pace.FULL:
