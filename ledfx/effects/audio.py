@@ -128,6 +128,7 @@ if TYPE_CHECKING:
     from sounddevice import CallbackFlags
 
     from ledfx.core import LedFxCore
+    from ledfx.plugin_host import SoundFeed
 
 # How long the audio stream stays open after its last subscriber leaves, so
 # changing an audio effect does not close and reopen the device.
@@ -846,24 +847,9 @@ class AudioInputSource:
 
     def __init__(self, ledfx, config, silence_observer: SilenceObserver):
         self._ledfx = ledfx
-        # Told each sample's volume and a Sendspin stream's playback: the
-        # audio service, which creates the source.
-        self._silence_observer = silence_observer
+        self._set_up_telling(silence_observer)
         self.lock = threading.Lock()
-        # When the last block was measured (time.monotonic).
-        self._volume_measured_at: float | None = None
-        # Called on every block for their effect; any result is ignored. The
-        # audio thread goes through them without the lock, so a change
-        # replaces the tuple.
-        self._callbacks: tuple[Callable[[], object], ...] = ()
-        self._callbacks_lock = threading.Lock()  # held to replace it
-        # Held while a block is worked out and told to all. Who reads the analysis on
-        # another thread takes it, or finds some of it from the next block. A drawing
-        # thread only tries to.
-        self.block_lock = threading.Lock()
         self._input_overflows = InputOverflows(ledfx.loop)
-        # The callbacks that failed on the last block.
-        self._failing_callbacks: set[Callable[[], object]] = set()
         # Whatever opens or closes the stream is a stream change: a
         # subscribe's open, the idle stop's close, a config change, a
         # Sendspin server change and a hotplug refresh. They run one at a
@@ -885,6 +871,43 @@ class AudioInputSource:
             ledfx.loop, self._see_input_on_the_loop, self._reopen_after_a_stall
         )
         self.update_config(config)
+
+    def _set_up_telling(self, silence_observer: SilenceObserver) -> None:
+        """What it takes to work out blocks and to tell others about them, with or
+        without a stream that they come from."""
+        # Told each sample's volume and a Sendspin stream's playback: the
+        # audio service, which creates the source.
+        self._silence_observer = silence_observer
+        # When the last block was measured (time.monotonic).
+        self._volume_measured_at: float | None = None
+        # Called on every block for their effect; any result is ignored. The
+        # audio thread goes through them without the lock, so a change
+        # replaces the tuple.
+        self._callbacks: tuple[Callable[[], object], ...] = ()
+        self._callbacks_lock = threading.Lock()  # held to replace it
+        # Held while a block is worked out and told to all. Who reads the analysis on
+        # another thread takes it, or finds some of it from the next block. A drawing
+        # thread only tries to.
+        self.block_lock = threading.Lock()
+        # The callbacks that failed on the last block.
+        self._failing_callbacks: set[Callable[[], object]] = set()
+
+    def _prepare_for_blocks(self) -> None:
+        """Begin with the config as it is now, as if there had been no sound."""
+        self.pre_emphasis = pre_emphasis_filter(self._ledfx.config.melbanks.coeffs_type)
+
+        self._raw_audio_sample = np.zeros(
+            MIC_RATE // self._config.sample_rate,
+            dtype=np.float32,
+        )
+
+        # Setup the phase vocoder to perform a windowed FFT
+        self._phase_vocoder = aubio.pvoc(
+            self._config.fft_size,
+            MIC_RATE // self._config.sample_rate,
+        )
+        self._frequency_domain_null = aubio.cvec(self._config.fft_size)
+        self._frequency_domain = self._frequency_domain_null
 
     def _resolve_device_from_name(self):
         """
@@ -1265,20 +1288,7 @@ class AudioInputSource:
                 )
             device_idx = default_device
 
-        self.pre_emphasis = pre_emphasis_filter(self._ledfx.config.melbanks.coeffs_type)
-
-        self._raw_audio_sample = np.zeros(
-            MIC_RATE // self._config.sample_rate,
-            dtype=np.float32,
-        )
-
-        # Setup the phase vocoder to perform a windowed FFT
-        self._phase_vocoder = aubio.pvoc(
-            self._config.fft_size,
-            MIC_RATE // self._config.sample_rate,
-        )
-        self._frequency_domain_null = aubio.cvec(self._config.fft_size)
-        self._frequency_domain = self._frequency_domain_null
+        self._prepare_for_blocks()
 
         samples_to_delay = int(0.001 * self._config.delay_ms * self._config.sample_rate)
         if samples_to_delay:
@@ -1594,18 +1604,30 @@ class AudioInputSource:
             audio_devices.query_hostapis,
         )
 
-    def subscribe(self, callback):
+    def subscribe(self, callback: Callable[[], object]) -> Self:
         """Registers a callback with the input source, and opens the stream
         if it is closed, in turn with other stream changes: during a close,
         the subscribe returns at once and the stream opens again once the
         close is done. A stop armed when the last subscriber left is
         cancelled, on the loop: asked for before the open, whose own idle
-        check may arm a new one."""
-        with self._callbacks_lock:
-            self._callbacks = (*self._callbacks, callback)
+        check may arm a new one. Returns this source, as a SoundFeed does."""
+        self._add_callback(callback)
         self._idle_period.next()
         call_on_loop(self._ledfx.loop, self._cancel_idle_stop)
         self._change_stream(self._open_if_wanted)
+        return self
+
+    def _add_callback(self, callback: Callable[[], object]) -> None:
+        with self._callbacks_lock:
+            self._callbacks = (*self._callbacks, callback)
+
+    def _remove_callback(self, callback: Callable[[], object]) -> None:
+        with self._callbacks_lock:
+            left = list(self._callbacks)
+            if callback in left:
+                left.remove(callback)
+            self._callbacks = tuple(left)
+        self._failing_callbacks.discard(callback)
 
     def _add_own_callbacks(self, *callbacks: Callable[[], object]) -> None:
         """Register the source's own work on every block, as the analysis
@@ -1615,16 +1637,11 @@ class AudioInputSource:
             self._callbacks = (*self._callbacks, *callbacks)
             self._subscriber_threshold = len(self._callbacks)
 
-    def unsubscribe(self, callback):
+    def unsubscribe(self, callback: Callable[[], object]) -> None:
         """Unregisters a callback with the input source. Safe from any
         thread: a render thread lets go of a transition's old effect. The
         loop then arms the stream's stop, if nothing else listens."""
-        with self._callbacks_lock:
-            left = list(self._callbacks)
-            if callback in left:
-                left.remove(callback)
-            self._callbacks = tuple(left)
-        self._failing_callbacks.discard(callback)
+        self._remove_callback(callback)
         self._idle_period.next()
         call_on_loop(self._ledfx.loop, self._arm_idle_stop)
 
@@ -2495,6 +2512,12 @@ class AudioAnalysisSource(AudioInputSource):
 
         # Functions to be run on every frame of audio
         self._add_own_callbacks(
+            *self._steps(), self._tell_signals, self._tell_song_part
+        )
+
+    def _steps(self) -> tuple[Callable[[], object], ...]:
+        """Those of the analysis of a block, in their order."""
+        return (
             self._update_melbanks,
             self._pitch_tick,
             self.onset,
@@ -2505,8 +2528,6 @@ class AudioAnalysisSource(AudioInputSource):
             self._sections_tick,
             self._drums_frame,
             self._note_hits,
-            self._tell_signals,
-            self._tell_song_part,
         )
 
     def _note_hits(self) -> None:
@@ -3425,6 +3446,8 @@ class AudioReactiveEffect(Effect):
         super().__init__(ledfx, config)
         # protect against possible deactivate race condition
         self.audio = None
+        # Where it gets the sound from. None: from LedFx's audio service.
+        self._feed: SoundFeed | None = None
         # The melbanks the cached band indexes below were worked out for. None
         # to have them worked out again.
         self._indexed_melbanks: Melbanks | None = None
@@ -3435,7 +3458,22 @@ class AudioReactiveEffect(Effect):
         _LOGGER.info("Activating AudioReactiveEffect.")
         super().activate(channel)
         self._block_to_hear, self._block_heard = False, None
-        self.audio = self._ledfx.audio_service.subscribe(self._audio_data_updated)
+        self.audio = self._feed_now.subscribe(self._audio_data_updated)
+
+    @property
+    def _feed_now(self) -> "SoundFeed":
+        return self._ledfx.audio_service if self._feed is None else self._feed
+
+    def listen_to(self, feed: "SoundFeed | None") -> None:
+        """Hear this from now on, also while it runs. None: what LedFx hears. Loop
+        only."""
+        if feed is self._feed:
+            return
+        before, self._feed = self._feed_now, feed
+        if self.audio is not None:
+            self.audio = self._feed_now.subscribe(self._audio_data_updated)
+            self._block_heard = None  # the numbers of its blocks are others
+            before.unsubscribe(self._audio_data_updated)
 
     def deactivate(self):
         _LOGGER.info("Deactivating AudioReactiveEffect.")
@@ -3443,7 +3481,7 @@ class AudioReactiveEffect(Effect):
         self._active = False
 
         if self.audio:
-            self._ledfx.audio_service.unsubscribe(self._audio_data_updated)
+            self._feed_now.unsubscribe(self._audio_data_updated)
         self.audio = None
         self.clear_melbank_freq_props()
         # It is one for all effects, and would keep this one until the next block.

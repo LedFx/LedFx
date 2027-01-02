@@ -69,7 +69,7 @@ _LOGGER = logging.getLogger(__name__)
 LOOK_LIMIT_SECONDS = 30.0
 
 
-AudioCallback = Callable[[], None]
+AudioCallback = Callable[[], object]  # what it returns is ignored
 """Called on every audio frame, on the audio thread."""
 
 

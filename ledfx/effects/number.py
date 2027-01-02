@@ -188,12 +188,12 @@ class Number(Texter2d):
 
     def update_bpm(self, data):
         """Update display value with current BPM."""
-        self.display_value = self._ledfx.audio_service.tempo_bpm()
+        self.display_value = data.tempo_bpm()
         Teleplot.send(f"BPM:{self.display_value}")
 
     def update_bpm_confidence(self, data):
         """Update display value with BPM detection confidence."""
-        self.display_value = self._ledfx.audio_service.tempo_confidence()
+        self.display_value = data.tempo_confidence()
         if not np.isnan(self.display_value):
             Teleplot.send(f"BPM_Conf:{self.display_value:.3f}")
         else:

@@ -114,10 +114,10 @@ class VuMeterAudioEffect(AudioReactiveEffect):
 
     def audio_data_updated(self, data):
         # grab the raw volume from the audio driver
-        self.volume = max(0, min(1, self.audio.volume(filtered=False)))
+        self.volume = max(0, min(1, data.volume(filtered=False)))
         self.volume_peak = self.volume_peak_filter.update(self.volume)
         self.volume_min_peak = self.volume_min_peak_filter.update(1 - self.volume)
-        self.volume_min = self._ledfx.audio_service.min_volume
+        self.volume_min = data.min_volume
 
     def render(self):
         self.pixels = np.zeros(np.shape(self.pixels))
