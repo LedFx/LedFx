@@ -3409,6 +3409,16 @@ class AudioReactiveEffect(Effect):
         self.melbank.cache_clear()
         super().deactivate()
 
+    @override
+    def _go_on_from(self, before: Mapping[str, object]) -> None:
+        """A filter that config_updated made anew goes on from where the last one was:
+        somebody who drags a slider changes the config many times a second."""
+        super()._go_on_from(before)
+        for name, old in before.items():
+            new = getattr(self, name, None)
+            if isinstance(old, ExpFilter) and isinstance(new, ExpFilter):
+                new.value = old.value
+
     def create_filter(self, alpha_decay, alpha_rise):
         # TODO: Since most effects reuse the same general filters it would be
         # nice for all that computation to be shared. This mean that shared

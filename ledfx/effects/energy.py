@@ -57,6 +57,9 @@ class EnergyAudioEffect(AudioReactiveEffect):
 
     config = TypedConfig(Config)
 
+    color_cycler = 0
+    _colors_from: tuple[object, ...] = ()  # the settings that the colors are from
+
     def on_activate(self, pixel_count):
         self.p = np.zeros((pixel_count, 3))
         self.beat_now = False
@@ -78,11 +81,17 @@ class EnergyAudioEffect(AudioReactiveEffect):
             alpha_rise=self.config.sensitivity,
         )
 
-        self.color_cycler = 0
-
-        self.lows_color = np.array(parse_color(self.config.color_lows), dtype=float)
-        self.mids_color = np.array(parse_color(self.config.color_mids), dtype=float)
-        self.high_color = np.array(parse_color(self.config.color_high), dtype=float)
+        lows, mids, high = (
+            self.config.color_lows,
+            self.config.color_mids,
+            self.config.color_high,
+        )
+        colors_from = (lows, mids, high, self.config.color_cycler)
+        if colors_from != self._colors_from:  # else the cycler goes on with its own
+            self._colors_from = colors_from
+            self.lows_color = np.array(parse_color(lows), dtype=float)
+            self.mids_color = np.array(parse_color(mids), dtype=float)
+            self.high_color = np.array(parse_color(high), dtype=float)
 
         self._multiplier = 1.6 - self.config.blur / 17
 

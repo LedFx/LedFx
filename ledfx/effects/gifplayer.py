@@ -92,13 +92,14 @@ class GifPlayer(Twod, GifBase):
         self.image.try_a_failed_location_again()
 
     def image_loaded(self, loaded: LoadedImage) -> None:
-        """Loop, holding self.lock: play the new GIF, or the GIF at its new
-        size, from the next frame."""
+        """Loop, holding self.lock: play the new GIF from the next frame. The same
+        one goes on, at its new size."""
         previous = self.loaded
         self.loaded = loaded
         self.frames = loaded.frames
-        self.steps_played = 0
-        self.last_frame_time = self.now
+        if not loaded.shows_the_same_as(previous):
+            self.steps_played = 0
+            self.last_frame_time = self.now
         if previous is not None:
             previous.close()
 

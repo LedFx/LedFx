@@ -52,6 +52,11 @@ class Fire(AudioReactiveEffect, HSVEffect):
 
     config = TypedConfig(Config)
 
+    cooling = 0.95
+    _lows_power = 0.0
+    sparks = np.zeros(0, dtype=np.float32)
+    sparkX = np.zeros(0, dtype=np.float32)
+
     def on_activate(self, pixel_count):
         self.spark_pixels = np.zeros(pixel_count, dtype=np.float32)
         self.h = np.zeros(pixel_count, dtype=np.float32)
@@ -60,23 +65,33 @@ class Fire(AudioReactiveEffect, HSVEffect):
 
     def config_updated(self, config):
         super().config_updated(config)
-        self.speed = self.config.speed
-        self.cooling = 0.95
         # In a step, from that in a usual frame.
         self.fade_chance = (
             1 - (1 - self.config.fade_chance / 10) ** USUAL_FRAMES_IN_A_STEP
         )
         self._lows_filter = self.create_filter(alpha_decay=0.05, alpha_rise=0.99)
+        self._set_speed()
 
         self.spark_count = self.config.intensity
         self.color_shift = self.config.color_shift
-        self.sparks = np.zeros(self.spark_count, dtype=np.float32)
-        self.sparkX = np.random.uniform(0, 5, size=self.spark_count).astype(np.float32)
+        if len(self.sparks) != self.spark_count:
+            # Those that burn go on.
+            sparks = np.zeros(self.spark_count, dtype=np.float32)
+            places = np.random.uniform(0, 5, size=self.spark_count).astype(np.float32)
+            burning = self.sparks[: self.spark_count]
+            sparks[: len(burning)] = burning
+            places[: len(burning)] = self.sparkX[: self.spark_count]
+            self.sparks, self.sparkX = sparks, places
 
     def audio_data_updated(self, data):
-        _lows_power = self._lows_filter.update(np.mean(data.lows_power(filtered=False)))
-        self.cooling = 0.75 + _lows_power * 0.25
-        self.speed = self.config.speed + _lows_power * 0.01
+        self._lows_power = self._lows_filter.update(
+            np.mean(data.lows_power(filtered=False))
+        )
+        self.cooling = 0.75 + self._lows_power * 0.25
+        self._set_speed()
+
+    def _set_speed(self) -> None:
+        self.speed = self.config.speed + self._lows_power * 0.01
 
     def _burn(self) -> None:
         """One step of the fire."""

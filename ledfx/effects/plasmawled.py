@@ -92,6 +92,10 @@ class Plasmawled(Twod, GradientEffect):
 
     config = TypedConfig(Config)
 
+    speedb: float = 0
+    sizeb: float = 0
+    time_modifier = 0.0
+
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
 
@@ -127,9 +131,6 @@ class Plasmawled(Twod, GradientEffect):
         self.speed_multiplication = self.config.speed_multiplication
         self.size_multiplication = self.config.size_multiplication
         self.power_func = self.POWER_FUNCS_MAPPING[self.config.frequency_range]
-        self.speedb = 0
-        self.sizeb = 0
-        self.time_modifier = 0.0
 
     def do_once(self):
         super().do_once()

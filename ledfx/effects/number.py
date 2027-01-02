@@ -261,6 +261,7 @@ class Number(Texter2d):
             self.display_value, self.digits_before, self.digits_after
         )
         # Call parent do_once which creates the sentence
+        self._layout = None
         super().do_once()
         # Calculate and store the optimal font size for the configured digits
         self._font_size = self._calculate_font_size()

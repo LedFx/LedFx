@@ -112,6 +112,11 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
 
     config = TypedConfig(Config)
 
+    _lows_power = 0.0
+    _mids_power = 0.0
+    _direction = 1.0
+    last_strobe_time = float("-inf")  # on the clock of block_time
+
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
         self.hits = WaitingHits()
@@ -133,18 +138,14 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
     def config_updated(self, config):
         super().config_updated(config)
         # lows power seems to be on a 0-1 scale
-        self._lows_power = 0
         self._lows_filter = self.create_filter(alpha_decay=0.1, alpha_rise=0.1)
-        self._direction = 1.0
 
         # intensity comes from melbank so it's not capped at 1.
-        self._mids_power = 0
         self._mids_filter = self.create_filter(alpha_decay=0.1, alpha_rise=0.1)
 
         self.bg_bright = self.config.bg_bright
 
         self.strobe_cutoff = self.config.strobe_threshold / 10.0
-        self.last_strobe_time = float("-inf")  # on the clock of block_time
         self.strobe_wait_time = 1.0 - self.config.strobe_rate
         self.strobe_decay_rate = 1.0 - self.config.strobe_decay_rate
         self.strobe_blur = self.config.strobe_blur

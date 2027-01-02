@@ -186,8 +186,8 @@ class GradientEffect(Effect):
 
     def _current_curve(self) -> npt.NDArray[np.float64]:
         """The gradient's colors, made again if need be. Draw with what this returns:
-        a change of the settings clears _gradient_curve at any time, also while a step
-        of a TemporalEffect runs."""
+        a change of the settings can clear _gradient_curve at any time, also while a
+        step of a TemporalEffect runs."""
         # Album mode is a live overlay. Never write the cover into the saved
         # gradient: it doubles as the fallback while artwork is unavailable.
         source = self.config.gradient
@@ -315,9 +315,10 @@ class GradientEffect(Effect):
         return self._current_curve()
 
     def config_updated(self, config):
-        """Invalidate the gradient"""
         super().config_updated(config)
-        self._gradient_curve = None
+        if self.config.gradient_roll == 0:
+            self._gradient_curve = None  # one that has moved stands as it is set
+        # Else it goes on from where it is. _current_curve sees another gradient.
 
     def apply_gradient(self, y):
         output = self.get_gradient() * y
