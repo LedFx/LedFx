@@ -245,8 +245,8 @@ Names that a new folder can't have: those of a module of Python or of a library,
 | `GAP`, `START_AFTER_END`, `pixel_range_problem` | `drawing/pixel_ranges.py` | virtuals, test patterns, API |
 | `Graph`, `Tag`, `Plot_range`, `Teleplot` | `effects/utils/graphs.py` | effects that are being debugged |
 | `get_mono_font`, `get_font` | `effects/utils/fonts.py` | `keybeat2d` and `effects/utils/overlay` |
-| `aggressive_top_end_bias`, `nonlinear_log`, `log_256` | `effects/math.py` | three effects |
-| `pixels_boost`, `resize_pixels`, `shape_to_fit_len` | `drawing/preview.py` | only that |
+| `aggressive_top_end_bias`, `nonlinear_log` | `effects/math.py` | three effects |
+| `pixels_boost` with its `log_256`, `resize_pixels`, `shape_to_fit_len` | `drawing/preview.py` | only that |
 | `generate_default_config` | `configuration/presets.py` | that, presets and scenes |
 | `clip_at_limit`, `extract_positive_integers` | `effects/keybeat2d.py` | only that |
 | `extract_uint8_seq` | `devices/artnet.py` | only that |
@@ -357,7 +357,7 @@ So it isn't the first one. Before it goes in, two things have to work:
 
 ### After the moves: the rule, then the splits
 
-**C** is `test: say which folder may use which`, the rest of the test from [part 7](#7-what-keeps-it-tidy). It comes right after the 12 moves. Until 16 is in, it doesn't look at imports from and to `utils.py` and `utilities/`. Otherwise it would need a list of about 40 exceptions for a few weeks.
+**C** is `test: say which folder may use which`, the rest of the test from [part 7](#7-what-keeps-it-tidy). It comes right after the 12 moves. Until 16 is in, it doesn't look at imports from and to `utils.py` and `utilities/`. Otherwise it would need a list of about 40 exceptions for a few weeks. One of the 7 exceptions has another name until 19: `effects/audio` imports `api/websocket`, and `audio/audio_input` takes that over in the split.
 
 | | What | Risk | Proof beside the tests |
 |---|---|---|---|
