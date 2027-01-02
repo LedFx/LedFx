@@ -170,6 +170,12 @@ class Strobe(AudioReactiveEffect, GradientEffect):
 
     config = TypedConfig(Config)
 
+    color_idx = 0.0
+    # On the clock of block_time.
+    last_color_shift_time = float("-inf")
+    last_strobe_time = float("-inf")
+    last_bass_strobe_time = float("-inf")
+
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
         self.hits = WaitingHits()
@@ -182,19 +188,17 @@ class Strobe(AudioReactiveEffect, GradientEffect):
     def config_updated(self, config):
         super().config_updated(config)
         self.color_shift_step = self.config.color_step
+        if self.color_shift_step == 0:  # the first color of the gradient stays
+            self.color_idx = 0.0
+            self.last_color_shift_time = float("-inf")
 
         self.strobe_color = np.array(parse_color(self.config.strobe_color), dtype=float)
-        # On the clock of block_time.
-        self.last_color_shift_time = float("-inf")
         self.strobe_width = self.config.strobe_width
         self.color_shift_delay_in_seconds = self.config.color_shift_delay
-        self.color_idx = 0
 
-        self.last_strobe_time = float("-inf")
         self.strobe_wait_time = 0.0
         self.strobe_decay_rate = 1 - self.config.strobe_decay_rate
 
-        self.last_bass_strobe_time = float("-inf")
         self.bass_strobe_wait_time = 0.2
         self.bass_strobe_decay_rate = 1 - self.config.bass_strobe_decay_rate
 

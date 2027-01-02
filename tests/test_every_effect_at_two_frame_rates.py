@@ -6,7 +6,7 @@ An effect that is new here is compared too. One that can't be says why below."""
 import random
 import time
 import timeit
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -111,6 +111,8 @@ def pictures(
     monkeypatch: pytest.MonkeyPatch,
     effect_type: str,
     frame_rate: int,
+    before_frame: Callable[[Effect], object] = lambda effect: None,
+    /,
     **settings: object,
 ) -> Pixels:
     """What the effect shows at each frame of the slow light."""
@@ -143,6 +145,7 @@ def pictures(
             if isinstance(effect, AudioReactiveEffect):
                 effect._audio_data_updated()
         clock.now = drawn_at
+        before_frame(effect)
         effect.log_sec()
         effect.render()
         if frame % (frame_rate // SLOW) == 0:

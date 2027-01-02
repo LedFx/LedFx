@@ -93,6 +93,9 @@ class Twinklefox(AudioReactiveEffect, HSVEffect):
 
     config = TypedConfig(Config)
 
+    _power = 0.0
+    _power_age = 0.0
+
     # Made by on_activate, one for each pixel.
     phase: NDArray[np.float64] = np.empty(0)
     # The phase at which a pixel starts again without sound: 1 / density.
@@ -114,8 +117,6 @@ class Twinklefox(AudioReactiveEffect, HSVEffect):
     @override
     def config_updated(self, config: PluginConfig) -> None:
         super().config_updated(config)
-        self._power = 0.0
-        self._power_age = 0.0
         self._power_filter = self.create_filter(alpha_decay=0.05, alpha_rise=0.2)
         self.power_func = self.POWER_FUNCS_MAPPING[self.config.frequency_range]
 

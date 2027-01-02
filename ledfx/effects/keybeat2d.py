@@ -253,6 +253,17 @@ class Keybeat2d(Twod, GifBase):
 
     DEFAULT_GIF_PATH = os.path.join(LEDFX_ASSETS_PATH, "gifs", "flame.webp")
 
+    beat = 0.0  # beat oscillator
+    f_beat = 0.0  # fake beat oscillator
+    last_beat = 0.0
+    last_beat_t = float("-inf")
+    frame_c = 0  # current frame index to render
+    frame_s = 0  # seq frame index for when wrapping around
+    beat_idx = 0  # which of the beat frames the beat is at
+    suppress_beat = False
+    min_vol_found_in_last_beat = False
+    above_min_vol = False
+
     def __init__(self, ledfx, config):
         # Before super().__init__, whose first config_updated uses them.
         self.image = ImageAsset(ledfx, self.DEFAULT_GIF_PATH)
@@ -260,8 +271,6 @@ class Keybeat2d(Twod, GifBase):
         # The loaded frames to play, in order: references, not copies.
         self.frames: list[Image.Image] = []
         super().__init__(ledfx, config)
-        self.min_vol_found_in_last_beat = False
-        self.above_min_vol = False
 
     def config_updated(self, config):
         super().config_updated(config)
@@ -277,10 +286,12 @@ class Keybeat2d(Twod, GifBase):
         self._prepare_frames()
 
     def image_loaded(self, loaded: LoadedImage) -> None:
-        """Loop, holding self.lock: animate the new GIF, or the GIF at its new
-        size, from the next frame."""
+        """Loop, holding self.lock: animate the new GIF from the next frame. The same
+        one goes on, at its new size."""
         previous = self.loaded
         self.loaded = loaded
+        if not loaded.shows_the_same_as(previous):
+            self.frame_c = self.frame_s = self.beat_idx = 0
         self._prepare_frames()  # stops referring to the previous frames
         if previous is not None:
             previous.close()
@@ -288,17 +299,11 @@ class Keybeat2d(Twod, GifBase):
 
     def _prepare_frames(self) -> None:
         """Work out the frames to play, and the beat frames among them, from
-        the loaded frames (none until the GIF arrives) and the config."""
+        the loaded frames (none until the GIF arrives) and the config. It goes on
+        at the frame where it is."""
         loaded_frames: list[Image.Image] = (
             self.loaded.frames if self.loaded is not None else []
         )
-        self.reverse = False
-
-        self.beat = 0.0  # beat oscillator
-        self.frame_c = 0  # current frame index to render
-        self.frame_s = 0  # seq frame index for when wrapping around
-        self.f_beat = 0.0  # fake beat oscillator
-
         self.framecount = len(loaded_frames)
         self.beat_frames = clip_at_limit(
             sorted(
@@ -418,13 +423,8 @@ class Keybeat2d(Twod, GifBase):
 
         self.beat_incs = []
         if len(self.beat_frames) == 0:
-            self.idx = 0
-            self.beat_idx = 0
             self.beat_incs = [1.0]
         else:
-            self.beat_idx = 0
-            self.idx = self.beat_frames[self.beat_idx]
-
             for b, beat_index in enumerate(self.beat_frames):
                 if b == len(self.beat_frames) - 1:
                     # last beat frame so loop to first for calculation
@@ -444,11 +444,9 @@ class Keybeat2d(Twod, GifBase):
             )
 
         self.num_beat_frames = len(self.beat_frames)
-        self.last_beat = 0.0
-
-        self.suppress_beat = False
-        self.min_vol_found_in_last_beat = False
-        self.above_min_vol = False
+        # There may be fewer now.
+        self.beat_idx %= max(1, self.num_beat_frames)
+        self.frame_c %= max(1, self.framecount)
 
     def do_once(self):
         super().do_once()
@@ -491,8 +489,6 @@ class Keybeat2d(Twod, GifBase):
             self.beat_times = []  # rolling window of beat timestamps
             self.beat_f_times = []  # rolling windows of frame info
             self.begin_time = self.now
-
-        self.last_beat_t = self.now
 
     def audio_data_updated(self, data):
         if self.half_beat:

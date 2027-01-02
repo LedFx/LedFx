@@ -88,6 +88,9 @@ class Concentric(Twod, GradientEffect):
 
     config = TypedConfig(Config)
 
+    offset = 0.0
+    power = 0.0
+
     def on_activate(self, pixel_count):
         super().on_activate(pixel_count)
 
@@ -100,8 +103,6 @@ class Concentric(Twod, GradientEffect):
         self.smoothing = self.config.center_smoothing
         self.idle_speed = self.config.idle_speed
         self.invert = self.config.invert
-        self.offset: float = 0
-        self.power = 0.0
 
     def audio_data_updated(self, data):
         self.power = getattr(data, self.power_func)()

@@ -96,6 +96,8 @@ class Noise2d(Twod, GradientEffect):
 
     config = TypedConfig(Config)
 
+    lows_impulse = 0.0
+
     def __init__(self, ledfx, config):
         self.first_run = True
         self.last_rotate = 0
@@ -115,7 +117,6 @@ class Noise2d(Twod, GradientEffect):
         self.lows_impulse_filter = self.create_filter(
             alpha_decay=self.config.impulse_decay, alpha_rise=0.99
         )
-        self.lows_impulse = 0
 
         if self.last_rotate != self.config.rotate:
             # as rotate could be non symetrical we better reseed everything

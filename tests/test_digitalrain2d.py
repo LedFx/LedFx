@@ -48,6 +48,19 @@ def lines_one_by_one(effect: DigitalRain2d, picture: Image.Image) -> np.ndarray:
     return np.asarray(picture)
 
 
+def may_round(effect: DigitalRain2d) -> bool:
+    """Whether a step begins exactly on a row, but not for the computer, which has it
+    the smallest bit beside that."""
+    steps = effect.segment * np.arange(len(effect.fade_multipliers) + 1)
+    beside = np.abs(steps - np.round(steps))
+    return bool(np.any((beside > 0) & (beside < 1e-9)))
+
+
+def one_step(effect: DigitalRain2d) -> float:
+    """From one step of the tail to the next. Each is cut to a whole number."""
+    return 255 / (len(effect.fade_multipliers) - 1) + 1
+
+
 def random_settings() -> dict[str, object]:
     return {
         "count": random.choice([0.01, 1.9, 4.0]),
@@ -88,7 +101,12 @@ def test_the_lines_look_as_if_drawn_one_by_one(
             shown = frame_after(effect, random.uniform(0.01, 0.1))
 
             wanted = lines_one_by_one(effect, Image.new("RGB", (columns, rows)))
-            np.testing.assert_array_equal(shown, wanted)
+            # Which settings come by chance depends on how many lines there were.
+            # test_a_step_that_begins_on_a_row_may_round_to_the_one_beside_it
+            allowed = one_step(effect) if may_round(effect) else 0
+            np.testing.assert_allclose(
+                shown, wanted.astype(float), rtol=0, atol=allowed
+            )
 
 
 def test_a_step_that_begins_on_a_row_may_round_to_the_one_beside_it(
@@ -105,8 +123,8 @@ def test_a_step_that_begins_on_a_row_may_round_to_the_one_beside_it(
         wanted = lines_one_by_one(effect, Image.new("RGB", (1, rows)))
         apart.append(np.abs(shown - wanted).max(axis=2))
 
-    one_step = 255 / (steps - 1)
-    assert np.max(apart) <= one_step + 1  # each is cut to a whole number
+    assert may_round(effect)
+    assert np.max(apart) <= one_step(effect)
     assert np.count_nonzero(apart) <= 64  # of 32,384 LEDs
 
 
