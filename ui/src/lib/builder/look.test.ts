@@ -335,6 +335,16 @@ test('a gradient takes the colors of an album when no other does', () => {
 	expect(chooseMainGradient(both, [colors, others], both)).toBe(both);
 });
 
+test('the gradient of a mask never takes the colors of an album', () => {
+	const ofMask = { key: waves.key, part: 'mask', name: 'gradient' } as const;
+	const colors = { key: night.key, part: 'params', name: 'gradient' } as const;
+	const masked = openDial(setMask(look, waves.key, newMask('waves')), ofMask);
+	expect(chooseMainGradient(masked, [ofMask])).toBe(masked);
+	const both = openDial(masked, colors);
+	const ids = chooseMainGradient(both, [ofMask, colors]).dials.map(({ id }) => id);
+	expect(ids).toEqual([both.dials[0]!.id, 'gradient']);
+});
+
 test('a dial gets a name only when it has none', () => {
 	const named = labelDial(openDial(look, width), width, 'Width of Waves');
 	expect(labelOfDial(named, width)).toBe('Width of Waves');

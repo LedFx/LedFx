@@ -859,3 +859,37 @@ def test_the_colors_of_a_cover_leave_an_effect_in_a_layer_alone_as_by_itself(
     document = _with_dials(_document(_shows("gradient", **own)), **dials)
     _save_and_run(core, document, **settings)
     assert _with_gradient_for_all(core, automatic=automatic) == by_itself
+
+
+def _masked(image: Json, mask: Json, **dials: tuple[str, str]) -> Json:
+    """One layer: a, where the mask m is bright."""
+    inputs = {"image": "a", "mask": "m"}
+    nodes: list[Json] = [
+        {"id": "a", "type": "effect", "params": image},
+        {"id": "m", "type": "effect", "params": mask},
+        {"id": "top", "type": "layer", "inputs": inputs},
+    ]
+    return _with_dials({"version": 1, "nodes": nodes, "output": "top"}, **dials)
+
+
+@pytest.mark.parametrize("automatic", [True, False])
+def test_new_colors_for_all_leave_a_mask_alone(
+    core: MagicMock, automatic: bool
+) -> None:
+    """As a Blender does. A black one would put out the light."""
+    image, mask = (_shows("gradient", gradient=color) for color in ("#ff0000", "#fff"))
+    document = _masked(image, mask, gradient=("m", "gradient"))
+    _save_and_run(core, document)
+    core.virtuals.apply_global_config(
+        GlobalEffectUpdate(gradient="#000000"), automatic=automatic
+    )
+    light = core.virtuals.get_or_raise(MATRIX)
+    assert light.active_effect.config.gradient == "#fff"
+
+
+def test_new_colors_for_all_reach_what_a_mask_shows(core: MagicMock) -> None:
+    document = _masked(
+        _shows("gradient"), _shows("gradient"), gradient=("a", "gradient")
+    )
+    _save_and_run(core, document)
+    assert _with_gradient_for_all(core, automatic=True) == "#00ff00"

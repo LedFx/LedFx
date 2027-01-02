@@ -482,11 +482,13 @@ export function labelDial(look: Look, place: Place, label: string): Look {
 const MAIN_GRADIENT = 'gradient';
 
 /**
- * Makes the first of these the main gradient, if there is none. Lights keep their values by the ids of
+ * Makes the first of these the main gradient, if there is none. Not one of a mask, as nobody sees its
+ * colors. Lights keep their values by the ids of
  * the dials, so one that is saved keeps its id.
  */
 export function chooseMainGradient(look: Look, places: readonly Place[], saved?: Look): Look {
 	const main = places
+		.filter(({ part }) => part !== 'mask')
 		.map((place) => dialAt(look, place))
 		.find((dial) => dial && !saved?.dials.some(({ id }) => id === dial.id));
 	if (!main || look.dials.some(({ id }) => id === MAIN_GRADIENT)) return look;

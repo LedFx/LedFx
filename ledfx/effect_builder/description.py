@@ -140,6 +140,21 @@ class Description:
         """The effects of LedFx that it draws, by their nodes."""
         return {node.id: node.effect for node in self.drawn_nodes if node.effect}
 
+    @property
+    def nodes_in_sight(self) -> set[str]:
+        """Those whose colors somebody sees: not one that is only a mask."""
+        inputs = {node.id: node.inputs for node in self.drawn_nodes}
+        seen: set[str] = set()
+        todo = [self.output] if self.output is not None else list[str]()
+        while todo:
+            node_id = todo.pop()
+            if node_id not in seen:
+                seen.add(node_id)
+                todo += [
+                    used for name, used in inputs[node_id].items() if name != "mask"
+                ]
+        return seen
+
     def node_of_dial(self, dial_id: str) -> Node | None:
         """None: it has no such dial."""
         nodes = {node.id: node for node in self.nodes}
