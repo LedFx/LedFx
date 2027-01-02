@@ -479,7 +479,7 @@ export function labelDial(look: Look, place: Place, label: string): Look {
 }
 
 /** By this id LedFx finds the gradient for the colors of an album, and for a change of all effects at once. */
-const MAIN_GRADIENT = 'gradient';
+export const MAIN_GRADIENT = 'gradient';
 
 /**
  * Makes the first of these the main gradient, if there is none. Not one of a mask, as nobody sees its

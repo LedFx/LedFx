@@ -21,6 +21,8 @@
 	import OwnEffect from './own-effect.svelte';
 	import PartRow from './part-row.svelte';
 	import PresetPicker from './preset-picker.svelte';
+	import TurnIntoLayers from './turn-into-layers.svelte';
+	import { BLENDER } from '$lib/builder/from-blender';
 	import SchemaForm from './schema-form/schema-form.svelte';
 
 	interface Props {
@@ -105,6 +107,7 @@
 {/if}
 {#if info}
 	{#if info.summary}<p class="mb-3 text-sm text-muted-foreground">{info.summary}</p>{/if}
+	{#if effect.type === BLENDER && !own}<TurnIntoLayers {light} {effect} {settled} />{/if}
 	{#if lacksRows}
 		<p class="mb-3 text-sm">
 			<ParaglideMessage message={m.effect_settings_one_row}>

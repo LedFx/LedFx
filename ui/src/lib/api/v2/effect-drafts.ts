@@ -9,6 +9,12 @@ export type LightLost = Schemas['LightLost'];
 /** What a draft hears: what every effect does, or a made-up beat of its own. */
 export type DraftSound = Schemas['DraftSound'];
 
+/** An effect that a light runs, or ran before. */
+export interface EffectOnLight {
+	light: VirtualId;
+	type: string;
+}
+
 /** What it is drawn on. */
 export interface Shape {
 	pixels: number;
@@ -57,7 +63,8 @@ const draftOf = (draft: Schemas['EffectDraft']): EffectDraft => ({
 
 /**
  * What to change, and where to show it. effect: the saved one that it is to change, if any. shape: for
- * one that starts on no light. It has to be renewed at once.
+ * one that starts on no light. asOnLight: on that light, it has the brightness and the other settings of
+ * every effect that this one has or had there, also once it is saved. It has to be renewed at once.
  */
 export async function startDraft(
 	definition: object,
@@ -65,8 +72,15 @@ export async function startDraft(
 		effect,
 		light,
 		sound,
-		shape
-	}: { effect: string | null; light: VirtualId | null; sound: DraftSound; shape?: Shape }
+		shape,
+		asOnLight
+	}: {
+		effect: string | null;
+		light: VirtualId | null;
+		sound: DraftSound;
+		shape?: Shape;
+		asOnLight?: EffectOnLight;
+	}
 ): Promise<EffectDraft> {
 	const body = {
 		definition: definition as never,
@@ -74,7 +88,8 @@ export async function startDraft(
 		virtual_id: light,
 		duration_s: START_S,
 		sound,
-		shape: shape && { pixel_count: shape.pixels, rows: shape.rows }
+		shape: shape && { pixel_count: shape.pixels, rows: shape.rows },
+		as_on_light: asOnLight && { virtual_id: asOnLight.light, type: asOnLight.type }
 	};
 	return draftOf(await answer(v2.POST('/api/v2/effect-drafts', { body })));
 }

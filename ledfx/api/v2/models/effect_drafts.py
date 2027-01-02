@@ -9,7 +9,7 @@ from ledfx.api.v2.core.message import WHICH_SENTENCE, MessageKey, message_key
 from ledfx.api.v2.models.effects import DescriptionDocument, MissingPictures
 from ledfx.api.v2.models.ids import SavedEffectIdParam, VirtualIdParam
 from ledfx.api.v2.models.names import Name
-from ledfx.api.v2.models.plugins import MAX_PIXEL, MAX_ROWS
+from ledfx.api.v2.models.plugins import MAX_PIXEL, MAX_ROWS, TypeId
 from ledfx.drafts import Draft, DraftSound, LightLost, loc_of_node
 from ledfx.effect_builder.effect import Failure
 from ledfx.effect_builder.pace import Pace
@@ -155,6 +155,15 @@ def _problem_of(draft: Draft, failure: Failure | None) -> DraftProblem | None:
     return DraftProblem(node=node, loc=loc, msg=str(told), message=message_key(told))
 
 
+class EffectOnLight(BaseModel):
+    """An effect that a light runs, or ran before."""
+
+    model_config = _CLOSED
+
+    virtual_id: VirtualIdParam
+    type: TypeId
+
+
 class EffectDraftCreate(BaseModel):
     """POST /effect-drafts."""
 
@@ -176,6 +185,14 @@ class EffectDraftCreate(BaseModel):
         description="test: a made-up beat, for when no music plays",
     )
     shape: EffectDraftShape | None = Field(default=None, description=_OWN_SHAPE)
+    as_on_light: EffectOnLight | None = Field(
+        default=None,
+        description="For a new effect that takes the place of this one: on that light, "
+        "the draft and the effect that it is saved as have the settings that every "
+        "effect has (brightness, flip, mirror, blur and the background) as this one "
+        "has them there now, or had them last, wherever the draft is when it is "
+        "saved. On another light they have their defaults",
+    )
 
 
 class EffectDraftUpdate(BaseModel):

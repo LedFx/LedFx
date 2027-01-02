@@ -4,10 +4,11 @@
 	import { toast } from 'svelte-sonner';
 	import type { SavedEffect, Use, Virtual, VirtualId } from '$lib/api/types';
 	import { DraftSession } from '$lib/builder/draft-session.svelte';
+	import { BLENDER } from '$lib/builder/from-blender';
 	import { History } from '$lib/builder/history.svelte';
 	import { same, withDials, type Look } from '$lib/builder/look';
 	import type { Signal } from '$lib/builder/signals';
-	import { forgetWork, keepWork, workOn } from '$lib/builder/unsaved-work';
+	import { forgetWork, keepWork, turnedOn, workOn, type Work } from '$lib/builder/unsaved-work';
 	import { errorsOf, fromDefinition, toDefinition } from '$lib/builder/wire';
 	import ChooseLight from '$lib/components/choose-light.svelte';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
@@ -35,12 +36,14 @@
 		/** None: a new one. */
 		effect?: SavedEffect;
 		saved: Look;
-		/** What to begin with: the saved one, with the light's own settings. */
+		/** What to begin with: the saved one, with the light's own settings. A new one may begin with layers. */
 		start: Look;
 		/** Those settings, by dial. */
 		own: Readonly<Record<string, unknown>>;
 		/** Whether somebody asked for it on that light. Else it waits for that. */
 		asked: boolean;
+		/** For a new one that begins with the layers of a light's Blender. */
+		turned?: Work;
 		types: readonly NodeType[];
 		mixing: NodeType;
 		signals: readonly Signal[];
@@ -52,6 +55,7 @@
 		start,
 		own,
 		asked,
+		turned,
 		types,
 		mixing,
 		signals
@@ -66,16 +70,20 @@
 		start: Look;
 	}>(
 		untrack(() => ({
-			effect: opened ?? { name: saved.name, definition: toDefinition(saved) as never },
+			effect: opened ?? { name: saved.name, definition: toDefinition(start) as never },
 			saved,
 			start
 		}))
 	);
+	/** The light whose Blender it was. */
+	const wasOn = untrack(() => turned && first.id);
+	/** Where its work is kept. Not with that on another new one, which would be lost. */
+	const kept = id ?? (wasOn && turnedOn(wasOn));
 	const history = new History(untrack(() => base.start));
 	const isUnsaved = $derived(history.value !== base.start);
 	untrack(() => {
 		// The browser closed the page before they were saved.
-		const work = workOn(id);
+		const work = turned ?? workOn(kept);
 		const look = work && fromDefinition(work.now, base.effect.name);
 		if (!look || same(work.now, base.effect.definition)) return;
 		base = { ...base, effect: { ...base.effect, definition: work.from } };
@@ -96,7 +104,8 @@
 		ledfx,
 		id ?? null,
 		untrack(() => (asked ? first.id : null)),
-		untrack(() => ({ pixels: first.pixel_count, rows: rowsOf(first) }))
+		untrack(() => ({ pixels: first.pixel_count, rows: rowsOf(first) })),
+		wasOn && { light: wasOn, type: BLENDER }
 	);
 	onDestroy(() => session.close());
 	/** Whether the light was to show it, at any time. */
@@ -120,11 +129,15 @@
 		)
 	);
 	$effect(() => {
-		if (isUnsaved) keepWork(id, { from: base.effect.definition, now: toDefinition(history.value) });
-		else forgetWork(id);
+		if (isUnsaved || wasOn)
+			keepWork(kept, {
+				from: base.effect.definition,
+				now: toDefinition(history.value)
+			});
+		else forgetWork(kept);
 	});
 	// Whoever leaves has saved it, or was asked. A page that the browser closes doesn't come here.
-	onDestroy(() => forgetWork(id));
+	onDestroy(() => forgetWork(kept));
 
 	const now = $derived(ledfx.savedEffects.find((each) => each.id === id));
 	const isRemoved = $derived(!!id && ledfx.loaded && !now);
@@ -261,7 +274,7 @@
 		? id
 			? m.shared_saved()
 			: undefined
-		: isUnsaved
+		: isUnsaved || !id
 			? m.editor_layout_not_saved()
 			: m.effect_editor_own_settings({ light: first.name })}
 	canReplace={!isRemoved && history.value !== base.saved}

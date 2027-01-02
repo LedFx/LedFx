@@ -184,6 +184,12 @@ export const api = {
 		return switched_off as SwitchedOff[];
 	},
 
+	/** The types of the effects that a light has settings of, as it ran them before. */
+	effectsBefore: async (id: VirtualId): Promise<string[]> =>
+		(await answer(v2.GET('/api/v2/virtuals/{virtual_id}/effect-history', at(id)))).map(
+			({ type }) => type
+		),
+
 	/** On a light with the settings it last used for it. Gives the lights that went off by it. */
 	startEffect: async ({ light: id, part }: Place, type: string): Promise<SwitchedOff[]> => {
 		if (part !== undefined) return startPart(id, part, type);

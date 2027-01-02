@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ApiError } from '$lib/api/errors';
 import type { VirtualId } from '$lib/api/types';
-import type { EffectDraft } from '$lib/api/v2/effect-drafts';
+import type { EffectDraft, EffectOnLight } from '$lib/api/v2/effect-drafts';
 import { DraftSession } from './draft-session.svelte';
 import type { Definition } from './wire';
 
@@ -15,7 +15,7 @@ const numbered = (width: number): Definition => ({
 });
 
 /** A LedFx that takes everything, unless a test says otherwise. */
-function pretend(on: VirtualId | null = SHELF) {
+function pretend(on: VirtualId | null = SHELF, like?: EffectOnLight) {
 	let revision = 0;
 	const answer = (light: VirtualId | null = SHELF): EffectDraft => ({
 		id: 'drf_1',
@@ -45,7 +45,7 @@ function pretend(on: VirtualId | null = SHELF) {
 		tell = listener;
 		return () => (tell = () => {});
 	};
-	const session = new DraftSession({ api, onDraftChanged } as never, 'eff_1', on, STRIP);
+	const session = new DraftSession({ api, onDraftChanged } as never, 'eff_1', on, STRIP, like);
 	return { api, session, tell: () => tell(), answer };
 }
 /** A change of nothing, as LedFx gets it. */
@@ -201,6 +201,23 @@ test('nothing is sent until somebody asks for it', async () => {
 		sound: 'live'
 	});
 	expect(api.moveDraft).not.toHaveBeenCalled();
+});
+
+test('the settings of a light are for that light', async () => {
+	const other = 'vrt_2' as VirtualId;
+	const blender = { light: SHELF, type: 'blender' };
+	for (const [light, asOnLight] of [
+		[SHELF, blender],
+		[other, blender], // it can get there later
+		[null, blender],
+		[SHELF, undefined]
+	] as const) {
+		const { api, session } = pretend(light, asOnLight);
+		session.change(numbered(1));
+		await later();
+		expect(api.startDraft.mock.calls[0]![1]).toMatchObject({ light, asOnLight });
+		session.close();
+	}
 });
 
 test('a light that is chosen while LedFx starts the draft gets it', async () => {

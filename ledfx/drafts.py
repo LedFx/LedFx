@@ -9,12 +9,13 @@ own effect (VirtualManager.show_draft), so there is nothing to bring back.
 import asyncio
 import logging
 import time
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from functools import partial
-from typing import TYPE_CHECKING, TypedDict
+from types import MappingProxyType
+from typing import TYPE_CHECKING, NamedTuple, TypedDict
 from weakref import WeakKeyDictionary
 
 import numpy as np
@@ -23,6 +24,7 @@ from typing_extensions import Unpack, override
 from ledfx.configuration.fields import VirtualId
 from ledfx.drawing import Drawn, LeftOut
 from ledfx.effect_builder.description import (
+    COMMON_SETTINGS,
     Description,
     has_palette_id,
     palette_ids,
@@ -66,6 +68,7 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 MAX_DRAFTS = 8
+NO_SETTINGS: Mapping[str, object] = MappingProxyType({})
 # How long the loop waits for a frame that is being drawn on the screen. A usual one
 # takes a tenth of that.
 LONGEST_WAIT_S = 0.05
@@ -124,13 +127,14 @@ class DraftEffect(BuiltEffect):
         draft_id: str,
         version: Version,
         on_change: Callable[[], object],
+        settings: Mapping[str, object] = NO_SETTINGS,
     ) -> None:
         self._draft_id = draft_id
         self._revisions = WeakKeyDictionary({version: 1})
         self._on_change = on_change  # on the drawing thread
         self._made_up_audio: MadeUpAudio | None = None  # while it hears that
         self._shape: Shape | None = None
-        super().__init__(ledfx, {}, version)
+        super().__init__(ledfx, settings, version)
         self._status = self._present_status()
 
     @property
@@ -174,7 +178,10 @@ class DraftEffect(BuiltEffect):
     def anew(self, revision: int, version: Version) -> "DraftEffect":
         """Another one for the same draft, from the beginning. It takes nothing that
         needs the lock."""
-        other = DraftEffect(self._ledfx, self._draft_id, version, self._on_change)
+        settings = self.stored_config.as_dict()
+        other = DraftEffect(
+            self._ledfx, self._draft_id, version, self._on_change, settings
+        )
         other.show_revision(revision, version, self.pace)
         other.take_pictures(self.pictures)
         other.sound = self.sound
@@ -223,6 +230,13 @@ class DraftEffect(BuiltEffect):
             sampler.submit(PreviewKind.DRAFT, self._draft_id, colors, len(frame))
 
 
+class EffectOnLight(NamedTuple):
+    """An effect that a light runs, or ran before."""
+
+    virtual_id: VirtualId
+    type: str
+
+
 @dataclass(eq=False)
 class Draft:
     """An effect that is being made. Only Drafts changes it, on the loop."""
@@ -237,6 +251,9 @@ class Draft:
     revision: int = 1
     virtual_id: VirtualId | None = None
     light_lost: LightLost | None = None
+    # The settings that every effect has, as the effect of one light has them: for the
+    # draft there, and for the new effect that it is saved as there.
+    as_on_light: tuple[VirtualId, Mapping[str, object]] | None = None
     # The shape that a request gave it, for when it is on no light.
     own_shape: Shape | None = None
     # Its frames while it is on a screen.
@@ -261,6 +278,12 @@ class Draft:
             return False
         self.set_by[thing] = number
         return True
+
+    def settings_on(self, virtual_id: VirtualId) -> Mapping[str, object]:
+        """Those that every effect has. None of them: their defaults."""
+        if self.as_on_light is None or self.as_on_light[0] != virtual_id:
+            return NO_SETTINGS
+        return self.as_on_light[1]
 
     @property
     def shape(self) -> Shape | None:
@@ -388,11 +411,14 @@ class Drafts:
         virtual_id: VirtualId | None = None,
         shape: Shape | None = None,
         sound: DraftSound = DraftSound.LIVE,
+        as_on_light: EffectOnLight | None = None,
     ) -> Draft:
         """Make a draft that ends duration_s seconds after its last change, and show
         it on a light. Where that runs the saved effect effect_id, the draft goes on
         from there. shape is for the time that it is on no light, and is tried out in
-        any case.
+        any case. as_on_light: whenever it is on that light, the draft and the new
+        effect that it is saved as have the brightness and the other settings that every
+        effect has as that effect has them there now, or had them last.
 
         Raises NotFound for an unknown light or effect, Conflict when the light can't
         show a draft or there are too many, and Invalid for a blank name and when the
@@ -428,9 +454,13 @@ class Drafts:
         draft = Draft(draft_id, name, effect_id, description, duration_s, effect)
         draft.own_shape = shape
         if virtual_id is not None:
-            running = self._ledfx.virtuals.get_or_raise(virtual_id).active_effect
+            running = self._ledfx.virtuals.get_or_raise(virtual_id).running_effect
             if isinstance(running, BuiltEffect) and running.type == effect_id:
                 effect.go_on_from(running)
+        if as_on_light is not None:
+            settings = self._settings_of(as_on_light)
+            common = {k: v for k, v in settings.items() if k in COMMON_SETTINGS}
+            draft.as_on_light = as_on_light.virtual_id, common
         effect.take_pictures(pictures)
         if virtual_id is not None:
             self._show(draft, virtual_id)
@@ -439,6 +469,18 @@ class Drafts:
         self._renew(draft)
         self._changed(draft)
         return draft
+
+    def _settings_of(self, one: EffectOnLight) -> Mapping[str, object]:
+        """None if the light is gone, or has forgotten the effect, since somebody began
+        to work on the draft."""
+        light = self._ledfx.virtuals.get(one.virtual_id)
+        if light is None:
+            return NO_SETTINGS
+        running = light.running_effect  # a temporary one isn't stored
+        if running is not None and running.type == one.type:
+            return running.stored_config.as_dict()
+        stored = light.entry.effects.get(one.type) if light.entry else None
+        return stored.config if stored else NO_SETTINGS
 
     async def change(self, draft_id: str, **changes: Unpack[DraftChanges]) -> Draft:
         """Change what is given of a draft, and renew it.
@@ -556,12 +598,20 @@ class Drafts:
                 Message("effect_name_missing", "An effect needs a name"),
                 loc=("body", "name"),
             )
+        if effect_id is None and draft.as_on_light is not None:
+            # Also if it isn't there now: somebody may run it there later.
+            self._ledfx.virtuals.remember_settings(
+                draft.as_on_light[0], change.entry.id, draft.as_on_light[1]
+            )
         if draft.virtual_id is not None:
             # Not among the drafts meanwhile: nobody is to hear that it lost its light.
             del self._drafts[draft.id]
             try:
                 self._ledfx.virtuals.set_effect(
-                    draft.virtual_id, change.entry.id, None, goes_on_from=draft.effect
+                    draft.virtual_id,
+                    change.entry.id,
+                    None,
+                    goes_on_from=draft.effect,
                 )
             except Exception:
                 draft.effect.goes_on_itself()
@@ -576,6 +626,9 @@ class Drafts:
         """A color or gradient changed: the drafts with it draw its new value."""
         assert_loop_thread(self._ledfx.loop)
         for draft in self._drafts.values():
+            if draft.effect.uses_palette_entry(palette_id):
+                with self._between_frames(draft):
+                    draft.effect.update_config({}, is_told=False)
             if palette_id in palette_ids(draft.description):
                 version = version_of(draft.description, self._ledfx.palette)
                 before = draft.effect.status
@@ -596,11 +649,22 @@ class Drafts:
                     sent.description, palette_id, value, settings_of
                 )
         for draft in self._drafts.values():
+            self._replace_in_settings(draft, palette_id, value)
             if has_palette_id(draft.description, palette_id):
                 draft.description = with_palette_id_replaced(
                     draft.description, palette_id, value, settings_of
                 )
                 self._changed(draft)
+
+    def _replace_in_settings(self, draft: Draft, palette_id: str, value: str) -> None:
+        if draft.as_on_light is None:
+            return
+        virtual_id, settings = draft.as_on_light
+        kept = {name: value for name, now in settings.items() if now == palette_id}
+        draft.as_on_light = virtual_id, {**settings, **kept}
+        if draft.effect.uses_palette_entry(palette_id):
+            with self._between_frames(draft):
+                draft.effect.update_config(kept, is_told=False)
 
     @contextmanager
     def _checking(self, description: Description) -> Generator[_Sent, None, None]:
@@ -742,9 +806,18 @@ class Drafts:
             return
         if draft.own_shape is None:
             draft.screen_problem = None  # it will have the shape of this light
+        self._take_settings_of_light(draft, virtual_id)
         on_lost = partial(self._light_lost, draft)
         self._ledfx.virtuals.show_draft(virtual_id, draft.effect, on_lost)
         draft.virtual_id = virtual_id
+
+    def _take_settings_of_light(self, draft: Draft, virtual_id: VirtualId) -> None:
+        if draft.as_on_light is None:
+            return
+        defaults = type(draft.effect).config_model()().as_dict()
+        draft.effect.update_config(
+            {**defaults, **draft.settings_on(virtual_id)}, is_told=False
+        )
 
     def _tell_light(self, draft: Draft) -> None:
         """Who reads the light sees the name of its draft too."""

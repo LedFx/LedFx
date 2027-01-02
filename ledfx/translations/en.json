@@ -1683,6 +1683,7 @@
 	"schemas_realtime_dmx_mode_title": "Realtime DMX mode",
 	"schemas_realtime_gamma_enabled_title": "Realtime gamma enabled",
 	"schemas_recipe_bass_wave_help": "Slow waves that light up with the bass",
+	"schemas_recipe_blend_two_effects_help": "One effect in the letters of a text, and another one behind them. You can change the text and both effects",
 	"schemas_recipe_breathing_colors_help": "Colors that come and go slowly, without any sound",
 	"schemas_recipe_dancing_colors_help": "The next color of the rainbow on every beat, as in the Caramelldansen videos",
 	"schemas_recipe_kick_ring_help": "A ring that jumps out with every kick, on moving colors",

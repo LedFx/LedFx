@@ -190,8 +190,6 @@ class BuiltEffect(AudioReactiveEffect):
     def joins_change_of_all(self, setting: str, *, automatic: bool) -> bool:
         """A dial of an effect in a layer does as that effect would by itself. One of a
         mask doesn't, as in a Blender: nobody sees its colors."""
-        if not super().joins_change_of_all(setting, automatic=automatic):
-            return False
         description = self._running.description
         node = description.node_of_dial(setting)
         if node is None:

@@ -5043,6 +5043,19 @@ class VirtualManager:
             return []
         return list(entry.effects.items())
 
+    def remember_settings(
+        self, virtual_id: VirtualId, type_id: str, settings: Mapping[str, object]
+    ) -> None:
+        """Store what a virtual, if it is still there, starts an effect type with once
+        somebody chooses it. Settings left out take their defaults."""
+        assert_loop_thread(self._ledfx.loop)
+        virtual = self.get(virtual_id)
+        if virtual is None or virtual.entry is None:
+            return
+        config = self._ledfx.effects.validate_config(type_id, settings).as_dict()
+        virtual.entry.effects[type_id] = EffectEntry(type=type_id, config=config)
+        self._ledfx.config_store.request_save()
+
     def delete_effect_history(self, virtual_id: VirtualId, type_id: str) -> None:
         """Forget an effect type's stored config, stopping it if it runs.
 

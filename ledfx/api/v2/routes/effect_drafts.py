@@ -16,7 +16,7 @@ from ledfx.api.v2.models.effects import (
 )
 from ledfx.api.v2.models.ids import DraftIdParam
 from ledfx.api.v2.routes.effects import checked
-from ledfx.drafts import Draft, DraftChanges
+from ledfx.drafts import Draft, DraftChanges, EffectOnLight
 from ledfx.effect_builder.program import pictures_to_have
 from ledfx.errors import NotFound
 
@@ -57,6 +57,7 @@ async def create_effect_draft(body: EffectDraftCreate, ledfx: LedFxDep) -> Effec
     has no pixels. 422 as when saving a
     definition, and when the light can't draw it in time.
     """
+    like = body.as_on_light
     draft = await ledfx.drafts.create(
         checked(body.definition, ledfx.effects),
         duration_s=body.duration_s,
@@ -65,6 +66,7 @@ async def create_effect_draft(body: EffectDraftCreate, ledfx: LedFxDep) -> Effec
         virtual_id=body.virtual_id,
         shape=body.shape.as_shape() if body.shape else None,
         sound=body.sound,
+        as_on_light=EffectOnLight(like.virtual_id, like.type) if like else None,
     )
     return await _shown(draft, ledfx)
 

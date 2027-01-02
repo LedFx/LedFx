@@ -7,7 +7,7 @@
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
 	import LayersIcon from '@lucide/svelte/icons/layers';
 	import TriangleIcon from '@lucide/svelte/icons/triangle-alert';
-	import { tick, type Snippet } from 'svelte';
+	import { tick, untrack, type Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
 	import type { History } from '$lib/builder/history.svelte';
@@ -94,7 +94,8 @@
 	const typeOf = (layer: Layer) => types.find(({ id }) => id === layer.type);
 
 	const narrow = new MediaQuery('width < 48rem');
-	let layersWanted = $state(false);
+	/** A new one is made of them. */
+	let layersWanted = $state(untrack(() => !saved));
 	let chosen = $state<string>();
 	/** On a phone: the chosen layer's settings are in the list's place. */
 	let opened = $state(false);

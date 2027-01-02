@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { MediaQuery } from 'svelte/reactivity';
+	import { MediaQuery, SvelteSet } from 'svelte/reactivity';
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
 	import MaximizeIcon from '@lucide/svelte/icons/maximize';
 	import SlidersIcon from '@lucide/svelte/icons/sliders-horizontal';
 	import WandIcon from '@lucide/svelte/icons/wand-sparkles';
-	import { type VirtualId } from '$lib/api/types';
+	import type { EffectRecipe, EffectType, VirtualId } from '$lib/api/types';
+	import { BLENDER } from '$lib/builder/from-blender';
+	import BlendTwoEffects from '$lib/components/blend-two-effects.svelte';
 	import ByItself from '$lib/components/by-itself.svelte';
 	import EffectPicker from '$lib/components/effect-picker.svelte';
 	import EffectSettings from '$lib/components/effect-settings.svelte';
@@ -31,7 +33,7 @@
 	import { href } from '$lib/router.svelte';
 	import { attempt } from '$lib/state/attempt';
 	import { watchDialog } from '$lib/state/open-dialogs';
-	import { inWords, listed } from '$lib/text';
+	import { freeName, inWords, listed } from '$lib/text';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { tellSwitchedOff, tookOver, whyOff } from '$lib/switched-off';
 	import NotFoundPage from './not-found-page.svelte';
@@ -81,9 +83,32 @@
 	const placeKey = $derived(JSON.stringify(place));
 	const shown = $derived(part?.light ?? light);
 	const running = $derived(part ? part.effect : light?.effect);
-	const effects = $derived(
-		ledfx.effectTypes.filter((type) => (part?.isOwn ? type.usableAsPart : !type.onlyAsPart))
+	const shownId = $derived(shown?.id);
+	/** The lights that have had one, as far as LedFx has told. */
+	const hadBlender = new SvelteSet<VirtualId>();
+	$effect.pre(() => {
+		if (shownId && running?.type === BLENDER) hadBlender.add(shownId);
+	});
+	$effect(() => {
+		const light = shownId;
+		if (!light) return;
+		ledfx.api.effectsBefore(light).then(
+			(types) => types.includes(BLENDER) && hadBlender.add(light),
+			() => {} // it isn't offered, and a search leads on
+		);
+	});
+	const blender = $derived(ledfx.effectType(BLENDER));
+	/** So whoever had a Blender here, or has a preset of their own for it, can go back to it. */
+	const offersBlender = $derived(
+		!!shownId &&
+			!!blender &&
+			(hadBlender.has(shownId) || ledfx.presetsOf(BLENDER).list.some(({ builtin }) => !builtin))
 	);
+	const offers = ({ id, usableAsPart, onlyAsPart }: EffectType) =>
+		part?.isOwn ? usableAsPart : !onlyAsPart && id !== BLENDER;
+	const effects = $derived(ledfx.effectTypes.filter(offers));
+	const recipes = ledfx.api.effectRecipes();
+	recipes.catch(() => {}); // a search for one says why
 	$effect(() => {
 		// Another effect runs, or the part's light is gone: it doesn't come back by itself.
 		if (opened && !isOpen) opened = undefined;
@@ -164,11 +189,22 @@
 	const hasMouse = new MediaQuery('pointer: fine');
 	const picture = $derived({ name: 'full-screen', id } as const);
 
-	async function start(type: string) {
-		starting = type;
-		const started = await attempt(
-			m.shared_not_started({ name: ledfx.effectName(type) }),
-			async () => tellSwitchedOff(ledfx, await ledfx.api.startEffect(place, type))
+	const start = (type: string) => run(type, ledfx.effectName(type), async () => type);
+	/** As a new effect of one's own. */
+	let isCopying = false;
+	async function startCopy({ id, name, definition }: EffectRecipe) {
+		if (isCopying) return; // a second press would save a second one
+		isCopying = true;
+		await run(id, name, () => {
+			const taken = [...ledfx.effectTypes, ...ledfx.savedEffects].map((each) => each.name);
+			return ledfx.api.addSavedEffect(freeName(name, taken), definition);
+		});
+		isCopying = false;
+	}
+	async function run(what: string, name: string, typeOf: () => Promise<string>) {
+		starting = what;
+		const started = await attempt(m.shared_not_started({ name }), async () =>
+			tellSwitchedOff(ledfx, await ledfx.api.startEffect(place, await typeOf()))
 		);
 		starting = undefined;
 		if (started) await show('settings');
@@ -182,6 +218,10 @@
 			{m.light_page_skip()}
 		</Button>
 	{/if}
+{/snippet}
+
+{#snippet blend()}
+	<BlendTwoEffects {recipes} onchoose={startCopy} />
 {/snippet}
 
 {#snippet back()}
@@ -303,7 +343,16 @@
 					</Button>
 				{/if}
 				{#key placeKey}
-					<EffectPicker {effects} current={running?.type} {starting} onchoose={start} next={skip} />
+					<EffectPicker
+						{effects}
+						current={running?.type}
+						{starting}
+						onchoose={start}
+						next={skip}
+						old={blender && !part?.isOwn
+							? { effect: blender, isOffered: offersBlender, instead: blend }
+							: undefined}
+					/>
 				{/key}
 			</section>
 		</div>

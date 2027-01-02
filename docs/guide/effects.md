@@ -22,19 +22,29 @@ The effect's settings are beside the pictures, and apply at once. The **i** besi
 a setting explains what it does, and **Advanced** holds the ones you rarely need.
 **Copy to…** gives other lights the same effect with the same settings.
 
-## Mix effects with the Blender
+## Mix two effects
 
-**Blender** shows two effects at once, using the brightness of a third: the **Foreground** where
-the **Mask** is bright, and the **Background** where it's dark. With Texter as the mask, for example,
-its text shows in the colors of one effect, over another effect.
+Press **Make your own** and choose **Blend two effects**. It shows one effect inside the letters of a text,
+and another one behind them. On the light you can change the text and the colors.
 
-Press **Choose an effect** for each of the three. Until all three have one, the light stays dark.
-**Change** reopens an effect, with its settings and presets, while the large picture keeps
-showing the mix. The arrow above the settings takes you back. **Save as preset** on the Blender's
-page saves all three with it.
+To choose other effects, press **Change its layers**. There are two layers:
 
-Any of the three can also show what one of your lights shows: choose **Another light** from
-the effects, and then the light.
+- **Background** is what you see where the mask is dark.
+- **Foreground** is on top, and has a **Mask**, under **How it mixes**. You see the foreground where the
+  mask is bright.
+
+Each of the three shows one of LedFx's own effects, and you can swap in any you like. You can also add
+more layers. [Change its layers](#change-its-layers) has the rest.
+
+**If a light runs a Blender,** the effect that did this before, it goes on as it is. Press **Change** to open
+one of its three effects, and the arrow above the settings to go back. **Turn into layers…** opens the same
+mix as a new effect of your own. Until you save it, nothing changes.
+This light keeps its **Brightness**, **Reverse** and **Mirror**. Other lights that you run it on have their
+own. If your lights take the colors of album covers, only the foreground changes with them. In a
+Blender, the background does too. A Blender that shows **Another light** or **Radial** can't be turned into layers.
+
+A light that has had a Blender still offers it, last in the list, and so does every light once you have
+saved a preset of your own for it. Anywhere else, a search for it finds **Blend two effects**.
 
 ## Presets
 

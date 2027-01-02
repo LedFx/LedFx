@@ -29,7 +29,12 @@ from ledfx.effect_builder.pace import Pace
 from ledfx.effect_builder.saved_type import become, new_saved_type
 from ledfx.effect_builder.screen import Screen, Shape
 from ledfx.effect_builder.version import Version, version_of
-from ledfx.effects import Effect, EffectRegistry, is_usable_as_layer
+from ledfx.effects import (
+    Effect,
+    EffectRegistry,
+    hidden_settings,
+    is_usable_as_layer,
+)
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.temporal import TemporalEffect
 from ledfx.effects.twod import Twod
@@ -424,6 +429,7 @@ async def test_a_frame_that_is_left_out_does_not_count_as_a_quick_one(
 ) -> None:
     clock = _Clock()
     monkeypatch.setattr(timeit, "default_timer", clock)
+    monkeypatch.setattr(time, "thread_time", clock)
     built = _run(core, matrix, _shows("plasma2d"))
     _take_time(monkeypatch, clock, built.whole_effects["a"], 0.03)
     while built.pace is Pace.FULL:
@@ -861,6 +867,19 @@ def test_the_colors_of_a_cover_leave_an_effect_in_a_layer_alone_as_by_itself(
     assert _with_gradient_for_all(core, automatic=automatic) == by_itself
 
 
+def test_a_layer_that_keeps_its_gradient_says_nothing_of_another_one(
+    core: MagicMock,
+) -> None:
+    """Also when its choice is called as the setting of LedFx's own effects is."""
+    document = _with_dials(
+        _document(_shows("gradient", gradient_source="manual"), _shows("gradient")),
+        gradient_source=("a", "gradient_source"),
+        gradient=("b", "gradient"),
+    )
+    _save_and_run(core, document)
+    assert _with_gradient_for_all(core, automatic=True) == "#00ff00"
+
+
 def _masked(image: Json, mask: Json, **dials: tuple[str, str]) -> Json:
     """One layer: a, where the mask m is bright."""
     inputs = {"image": "a", "mask": "m"}
@@ -893,3 +912,36 @@ def test_new_colors_for_all_reach_what_a_mask_shows(core: MagicMock) -> None:
     )
     _save_and_run(core, document)
     assert _with_gradient_for_all(core, automatic=True) == "#00ff00"
+
+
+# ---- a background ----------------------------------------------------------------
+
+
+_WITH_A_BACKGROUND = [
+    effect_type
+    for effect_type, effect in EffectRegistry(fake_ledfx()).classes().items()
+    if is_usable_as_layer(effect)
+    and issubclass(effect, Twod)
+    and "background_color" not in hidden_settings(effect)
+]
+
+
+@pytest.mark.parametrize("effect_type", _WITH_A_BACKGROUND)
+@pytest.mark.parametrize("mode", ["additive", "overwrite"])
+@pytest.mark.parametrize("brightness", [1.0, 0.6])
+def test_a_matrix_effect_has_its_background_in_a_layer(
+    core: MagicMock, matrix: Virtual, effect_type: str, mode: str, brightness: float
+) -> None:
+    """The same as by itself on that light."""
+    settings: Json = {
+        "background_color": "#402010",
+        "background_brightness": 0.9,
+        "background_mode": mode,
+        "brightness": brightness,
+    }
+    built = _run(core, matrix, _shows(effect_type, **settings))
+    shown = _next_frame(built)
+    by_itself = built.whole_effects["a"].get_pixels()
+    assert by_itself is not None
+    # A picture has whole numbers.
+    assert np.abs(shown - np.clip(by_itself, 0, 255)).max() <= 1
