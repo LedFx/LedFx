@@ -7,12 +7,10 @@ from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
-import numpy as np
 import pytest
 
 from ledfx.configuration.models import VirtualEntry
 from ledfx.core import LedFxCore, freeze_what_came_since, freeze_what_stays
-from ledfx.effects.audio import MIC_RATE, AudioAnalysisSource
 from ledfx.log_queue import LogQueue
 from ledfx.virtuals import VirtualManager
 from tests.test_utilities.what_stays import freeze_modules_and_tests
@@ -132,18 +130,6 @@ def test_ledfx_collects_garbage_only_before_the_first_light(
         ("frozen", False),
         ("started", True),
     ]
-
-
-def test_the_closed_sound_keeps_nothing_of_a_stopped_ledfx(core: LedFxCore) -> None:
-    """What a cache of the class holds, a restart couldn't collect."""
-    source = core.audio_service.start_source()
-    source._raw_audio_sample = np.zeros(MIC_RATE // 60, dtype=np.float32)
-    source.onset()
-    assert AudioAnalysisSource.onset.cache_info().currsize > 0
-
-    core.loop.run_until_complete(core.audio_service.close())
-
-    assert AudioAnalysisSource.onset.cache_info().currsize == 0
 
 
 def test_python_collects_garbage_again_after_a_start_that_failed(

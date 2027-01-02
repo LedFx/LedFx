@@ -16,8 +16,11 @@ from typing import (
     TYPE_CHECKING,
     Annotated,
     ClassVar,
+    Generic,
     Literal,
     Protocol,
+    Self,
+    TypeVar,
     TypeVarTuple,
     cast,
     overload,
@@ -1978,9 +1981,6 @@ class AudioInputSource:
             # open still under way closes its own (open_audio_stream).
             with self._stream_lock:
                 self._stream_changes.clear()
-        # The caches are the class's, and would keep this source, and through it the
-        # LedFx that stops, until the next one has heard something.
-        self._invalidate_caches()
 
     def _close_and_tell(
         self, loop: asyncio.AbstractEventLoop, closed: asyncio.Event
@@ -2433,6 +2433,44 @@ def create_onset(
     return onset
 
 
+_Source = TypeVar("_Source")
+_Result = TypeVar("_Result")
+_Kept_co = TypeVar("_Kept_co", covariant=True)
+
+
+class _OnceABlock(Protocol[_Kept_co]):
+    def __call__(self) -> _Kept_co: ...
+    def cache_clear(self) -> None: ...
+
+
+class once_a_block(Generic[_Source, _Result]):
+    """Work out a method without arguments once, until cache_clear().
+
+    Like functools.cache, but each source has a cache of its own: a block of one is no
+    new block for another, whose detectors would hear theirs twice."""
+
+    def __init__(self, work: Callable[[_Source], _Result]) -> None:
+        self.__wrapped__: Callable[..., _Result] = work
+        self.__doc__ = work.__doc__
+        self._name = work.__name__
+
+    @overload
+    def __get__(self, source: None, owner: type[_Source]) -> Self: ...
+    @overload
+    def __get__(
+        self, source: _Source, owner: type[_Source]
+    ) -> _OnceABlock[_Result]: ...
+    def __get__(
+        self, source: _Source | None, owner: type[_Source]
+    ) -> Self | _OnceABlock[_Result]:
+        if source is None:
+            return self
+        kept = cache(partial(self.__wrapped__, source))
+        # From now on the source finds it there, before this.
+        source.__dict__[self._name] = kept
+        return kept
+
+
 class AudioAnalysisSource(AudioInputSource):
     # some frequency constants
     # beat, bass, mids, high
@@ -2753,7 +2791,7 @@ class AudioAnalysisSource(AudioInputSource):
         if self._held_notes_demand.next_block():
             self._held_notes_compute()
 
-    @cache  # noqa: B019
+    @once_a_block
     def _held_notes_compute(self) -> "HeldNotes | None":
         finder = self._note_finder
         if finder is None:
@@ -2770,7 +2808,7 @@ class AudioAnalysisSource(AudioInputSource):
             ids=np.array(finder.get_ids(), dtype=np.float32),
         )
 
-    @cache  # noqa: B019
+    @once_a_block
     def held_notes(self) -> "HeldNotes | None":
         """The notes aubio-ledfx's note finder holds on this block (several at
         once: chords), from the spectrum this analysis already computes. None
@@ -2813,7 +2851,7 @@ class AudioAnalysisSource(AudioInputSource):
             tempo(self.audio_sample(raw=True))
         return tempo
 
-    @cache  # noqa: B019
+    @once_a_block
     def _sections_compute(self) -> "SongSection | None":
         finder = self._sections
         if finder is None:
@@ -2830,14 +2868,14 @@ class AudioAnalysisSource(AudioInputSource):
             drop_start=finder.get_drop_start(),
         )
 
-    @cache  # noqa: B019
+    @once_a_block
     def block_time(self) -> float:
         """When this block of audio came, on the clock Effect.now reads
         (timeit.default_timer), as the lows clock hears it: an effect that times
         what it hears by this and draws by Effect.now has one timeline."""
         return timeit.default_timer()
 
-    @cache  # noqa: B019
+    @once_a_block
     def sections(self) -> "SongSection | None":
         """Where the song is, from aubio-ledfx's section tracker (aubio.sections):
         the section, its intensity, the riser before an expected drop, and
@@ -2859,7 +2897,7 @@ class AudioAnalysisSource(AudioInputSource):
         if self._pitch_demand.next_block():
             self._pitch_compute()
 
-    @cache  # noqa: B019
+    @once_a_block
     def _pitch_compute(self):
         # The MIDI note, or 0 when there is no pitch: silence, a frame below
         # yinfft's tolerance, or one pyinfft judges unvoiced.
@@ -2872,14 +2910,14 @@ class AudioAnalysisSource(AudioInputSource):
             _LOGGER.warning("%s", e)
             return 0
 
-    @cache  # noqa: B019
+    @once_a_block
     def pitch(self):
         # After a lapse, aubio's window (8 blocks) still holds old audio: the
         # pitch is right again once it has passed.
         self._pitch_demand.read()
         return self._pitch_compute()
 
-    @cache  # noqa: B019
+    @once_a_block
     def onset(self):
         try:
             # It hears the quiet blocks too, to know the music when it is back.
@@ -2938,7 +2976,7 @@ class AudioAnalysisSource(AudioInputSource):
             return
         self._drums_step()
 
-    @cache  # noqa: B019
+    @once_a_block
     def _drums_step(self) -> bool:
         """Run the drums detector on this frame's raw sample, once a frame:
         its spectrum, and the samples themselves for the kick classifier.
@@ -3015,7 +3053,7 @@ class AudioAnalysisSource(AudioInputSource):
         """How many silent frames in a row end the beat."""
         return round(self._config.beat_hold_s * self._config.sample_rate)
 
-    @cache  # noqa: B019
+    @once_a_block
     def bpm_beat_now(self):
         """
         Returns True if a beat is expected now based on BPM data
@@ -3065,13 +3103,13 @@ class AudioAnalysisSource(AudioInputSource):
         if self._volume_beat_demand.next_block():
             self._volume_beat_compute()
 
-    @cache  # noqa: B019
+    @once_a_block
     def volume_beat_now(self):
         if self._volume_beat_demand.read():
             self.beat_power_history.clear()
         return self._volume_beat_compute()
 
-    @cache  # noqa: B019
+    @once_a_block
     def _volume_beat_compute(self):
         """
         Returns True if a beat is expected now based on volume of the beat freq region
@@ -3170,14 +3208,14 @@ class AudioAnalysisSource(AudioInputSource):
     def _slow_lows_filter(self) -> ExpFilter:
         return ExpFilter(0.0, alpha_decay=0.1, alpha_rise=0.1)
 
-    @cache  # noqa: B019
+    @once_a_block
     def lows_clock(self) -> LowsClock:
         """A clock that runs as fast as lows_power() is high. All effects share it.
         Get it in each block: it stands still while nobody does."""
         self._lows_clock.hear(self.lows_power(), timeit.default_timer())
         return self._lows_clock
 
-    @cache  # noqa: B019
+    @once_a_block
     def slow_lows_clock(self) -> LowsClock:
         """lows_clock for bass that rises and falls over about 10 blocks, so that
         a single beat gives no jerk."""
@@ -3209,7 +3247,7 @@ class AudioAnalysisSource(AudioInputSource):
         beats = (self.block_time() - self.beat_timestamp) / self.beat_period
         return min(beats, _END_OF_BEAT) if self._beat_rests else beats
 
-    @cache  # noqa: B019
+    @once_a_block
     def bar_oscillator(self):
         """
         Returns a float (0<=x<4) corresponding to the position of the beat
