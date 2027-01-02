@@ -423,6 +423,26 @@ def test_the_slowest_node_stays_known_after_a_change(
     assert built.slowest_node is None
 
 
+def test_one_in_a_hidden_layer_is_not_the_slowest(
+    core: MagicMock, matrix: Virtual, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = _Clock()
+    monkeypatch.setattr(timeit, "default_timer", clock)
+    monkeypatch.setattr(time, "thread_time", clock)
+    both = _shows("plasma2d"), _shows("noise2d")
+    built = _run(core, matrix, *both)
+    _take_time(monkeypatch, clock, built.whole_effects["a"], 0.05)
+    _take_time(monkeypatch, clock, built.whole_effects["b"], 0.1)
+    while built.slowest_node is None:
+        clock.now += 1 / 60
+        built._render()
+    assert built.slowest_node == "b"
+    built.show(_version(core, *both, hidden="b"))
+    for _ in range(2):  # one of them is left out
+        built._render()
+    assert built.slowest_node == "a"
+
+
 # ---- saved colors and pictures -----------------------------------------------------
 
 
