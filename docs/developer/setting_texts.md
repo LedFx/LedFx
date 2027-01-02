@@ -72,7 +72,7 @@ After a change, generate [the catalogue](translations.md#the-catalogue) and
 | **Fall speed** | How fast a bar or mark falls back |
 | **Bars** | Shapes that grow with the sound, and how many there are. Not bands: those are the parts that LedFx splits the sound into |
 | **Bounce** | What reaches the end comes back. Off: it starts again at the beginning |
-| **Turn around** | It starts at the other end |
+| **Reverse** | It starts at the other end |
 | **Grow from the middle** | It grows to both sides, instead of from one end |
 | **Detail** | Higher shows more and smaller shapes |
 | **Blur** | How far neighboring LEDs blend into each other |
