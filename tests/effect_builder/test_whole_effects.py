@@ -567,7 +567,11 @@ _THAT_HEAR = sorted(
 
 @pytest.mark.parametrize("effect_type", _THAT_HEAR)
 async def test_every_effect_can_hear_the_made_up_beat(
-    core: MagicMock, matrix: Virtual, monkeypatch: pytest.MonkeyPatch, effect_type: str
+    core: MagicMock,
+    matrix: Virtual,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    effect_type: str,
 ) -> None:
     clock = _Clock()
     monkeypatch.setattr(timeit, "default_timer", clock)
@@ -582,6 +586,8 @@ async def test_every_effect_can_hear_the_made_up_beat(
     assert draft.effect.failure is None
     assert shown.audio is not None
     assert shown._block_heard == shown.audio.block_number
+    # One that fails as it hears a block is only logged.
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
 
 
 async def test_what_follows_the_sound_moves_with_the_made_up_beat(
