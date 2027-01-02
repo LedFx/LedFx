@@ -784,7 +784,10 @@ export interface components {
          *     after a reconnect, do the same again. A notice has no values: read the
          *     resource again.
          *
-         *     Some notices follow from other changes, up to a quarter of a second later: a
+         *     What changes all the time, such as a light while somebody moves a slider, has a
+         *     notice four times a second at most. The last one always comes.
+         *
+         *     Some notices follow from other changes, up to half a second later: a
          *     scene has one too when it becomes active or no longer is, a preset (by its
          *     effect type) when a light begins or ceases to show it, a device when its
          *     virtual_ids or active_virtual_ids change or its hub's trouble does, a hub when

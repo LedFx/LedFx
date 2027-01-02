@@ -39,6 +39,7 @@ from ledfx.api.websocket_stop import (
     flushed,
 )
 from ledfx.errors import Conflict
+from ledfx.events import ResourceChange
 from ledfx.messages import Message
 
 if TYPE_CHECKING:
@@ -52,6 +53,10 @@ MAX_OPEN_IDS = 256
 MAX_TAKING = 4  # streams that the client sends
 MAX_WAITING = 256  # ordered messages
 _READ_ON_BELOW = MAX_WAITING // 2
+# A notice has the client read the resource again, and each step of a slider changes it.
+SAME_CHANGE_AFTER_S = 0.25
+# A timer of the loop ends up to this much early: 15.6 ms on Windows.
+CLOCK_STEP_S = time.get_clock_info("monotonic").resolution
 PING_SECONDS = 20.0
 # How long a client has to take the rest and answer a close.
 CLOSE_SECONDS = 10.0
@@ -72,6 +77,44 @@ class _Taker:
     kind: BinaryMessage
     take: TakesBinary
     errors: Allowance = field(default_factory=_one_a_second)
+
+
+class WaitingNotices:
+    """What a subscription still has to hear of changes, each thing once. One that it
+    heard of just now waits until SAME_CHANGE_AFTER_S later."""
+
+    def __init__(self) -> None:
+        self._waiting: dict[tuple[str, str | None], ResourceNotice] = {}
+        # Until when each thing waits, and the change that it was sent with.
+        self._held_back: dict[tuple[str, str | None], tuple[float, ResourceChange]] = {}
+
+    def add(self, notices: Sequence[ResourceNotice]) -> None:
+        for notice in notices:
+            self._waiting[notice.resource, notice.id] = notice
+
+    def take(self, now: float) -> list[ResourceNotice]:
+        """Those that are sent now."""
+        self._held_back = {
+            thing: until
+            for thing, until in self._held_back.items()
+            if until[0] >= now + CLOCK_STEP_S
+        }
+        due = {
+            thing: notice
+            for thing, notice in self._waiting.items()
+            # That it is gone, say, doesn't wait.
+            if thing not in self._held_back
+            or self._held_back[thing][1] != notice.change
+        }
+        for thing, notice in due.items():
+            del self._waiting[thing]
+            self._held_back[thing] = now + SAME_CHANGE_AFTER_S, notice.change
+        return list(due.values())
+
+    def next_at(self) -> float | None:
+        """After take: when the next of those that still wait is due."""
+        held_back = self._held_back
+        return min((held_back[thing][0] for thing in self._waiting), default=None)
 
 
 class Connection:
@@ -103,7 +146,7 @@ class Connection:
         self._errors_without_id = _one_a_second()
         # The three lanes; the last two by the id they belong to.
         self._ordered: deque[str] = deque()
-        self._changes: dict[int, dict[tuple[str, str | None], ResourceNotice]] = {}
+        self._changes: dict[int, WaitingNotices] = {}
         self._newest: dict[int, bytes | str | Callable[[], str]] = {}
         self._work = asyncio.Event()
         # Clear while so many answers wait that LedFx reads no more messages.
@@ -160,9 +203,7 @@ class Connection:
         notice that still waits takes its place."""
         if self._end.done() or not notices:
             return
-        waiting = self._changes.setdefault(id, {})
-        for notice in notices:
-            waiting[notice.resource, notice.id] = notice
+        self._changes.setdefault(id, WaitingNotices()).add(notices)
         self._work.set()
 
     def send_newest(self, id: int, data: bytes | str | Callable[[], str]) -> None:
@@ -318,8 +359,14 @@ class Connection:
         return answer
 
     async def _write(self) -> None:
+        loop = asyncio.get_running_loop()
         while True:
+            nexts = [waiting.next_at() for waiting in self._changes.values()]
+            next_at = min((at for at in nexts if at is not None), default=None)
+            timer = None if next_at is None else loop.call_at(next_at, self._work.set)
             await self._work.wait()
+            if timer is not None:
+                timer.cancel()
             self._work.clear()
             while (data := self._next()) is not None:
                 if isinstance(data, str):
@@ -334,10 +381,12 @@ class Connection:
             if len(self._ordered) < _READ_ON_BELOW:
                 self._read_on.set()
             return message
-        if self._changes:
-            id = next(iter(self._changes))
-            notices = list(self._changes.pop(id).values())
-            return Changes(id=id, changes=notices).as_json()
+        now = asyncio.get_running_loop().time()
+        for id, waiting in self._changes.items():
+            if notices := waiting.take(now):
+                # As below: the others go first the next time.
+                self._changes[id] = self._changes.pop(id)
+                return Changes(id=id, changes=notices).as_json()
         if self._newest:
             # The stream that waits longest: one sent goes to the back.
             data = self._newest.pop(next(iter(self._newest)))

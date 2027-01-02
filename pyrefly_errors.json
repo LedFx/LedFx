@@ -3952,16 +3952,6 @@
     },
     {
       "path": "ledfx/effects/modulate.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `ModulateEffect.config_updated` overrides a member in a parent class but is missing an `@override` decorator"
-    },
-    {
-      "path": "ledfx/effects/modulate.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`config_updated` is missing an annotation for parameter `config`"
-    },
-    {
-      "path": "ledfx/effects/modulate.py",
       "name": "implicit-any-parameter",
       "concise_description": "`modulate` is missing an annotation for parameter `pixels`"
     },

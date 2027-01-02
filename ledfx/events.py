@@ -815,6 +815,8 @@ class EventListener:
         self.active = True
 
     def filter_event(self, event):
+        if not self.filter:
+            return False
         event_dict = event.to_dict()
         for filter_key in self.filter:
             if event_dict.get(filter_key) != self.filter[filter_key]:

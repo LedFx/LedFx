@@ -244,6 +244,14 @@ and with many lights that costs more than the drawing.
 - **With two threads a light's cost is its processor time**, or half the time by the
   clock if that is more (`Drawing._cost_of`). By the clock alone a draw that waits for
   the other thread's interpreter lock looks slow, and its light would become late work.
+- **While the loop computes, the lights hardly move.** A frame gives the interpreter lock
+  up when it sends, and gets it back a millisecond later (`SWITCH_INTERVAL_S`). So a
+  long piece of work on the loop costs each light about as much time as it takes, and a
+  light makes up only a millisecond of that. Where every light changes, such as with a
+  setting for all of them, loop over `Drawing.in_turns(...)`: every millisecond it sleeps
+  for another one, and the lights are drawn. The loop waits too, so nobody sees half of
+  the change. It is for a change that has to be one. Anything else awaits something in
+  between (`ledfx/api/v2/core/turns.py`).
 - **Between two draws a thread waits, and doesn't sleep.** The wait is over when the
   next one is due, or as soon as another one is due before that
   (`_Lane.due_sooner`). Of two threads only one waits for the time; the other waits
