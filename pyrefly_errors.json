@@ -1868,11 +1868,6 @@
     {
       "path": "ledfx/effects/audio.py",
       "name": "implicit-any-parameter",
-      "concise_description": "`audio_sample` is missing an annotation for parameter `raw`"
-    },
-    {
-      "path": "ledfx/effects/audio.py",
-      "name": "implicit-any-parameter",
       "concise_description": "`volume` is missing an annotation for parameter `filtered`"
     },
     {
