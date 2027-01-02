@@ -258,11 +258,13 @@ def _settle(entry: VirtualEntry, type_id: str, change: "EffectChange") -> bool:
 
 def restarts_effect(effect: Effect, patch: PluginConfig) -> bool:
     """Whether patch restarts the running effect: a color change on an effect
-    that blends colors restarts it, so the change transitions."""
+    that blends colors restarts it, so the change transitions. A switch or a number,
+    such as the color step, is no color."""
     if effect.CHANGES_COLORS_ITSELF:
         return False
     return bool(getattr(effect.config, "color_blend", True)) and any(
-        "color" in key for key in patch.as_dict()
+        "color" in key and not isinstance(value, (bool, int, float))
+        for key, value in patch.as_dict().items()
     )
 
 
