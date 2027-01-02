@@ -29,6 +29,7 @@ from ledfx.effects import Effect
 from ledfx.effects.temporal import TemporalEffect
 from ledfx.effects.twod import Twod
 from ledfx.errors import LedFxError
+from ledfx.events import EffectUpdatedEvent
 from ledfx.virtuals import Virtual
 from tests.test_utilities.virtuals_core import cfg, running_core
 
@@ -392,6 +393,32 @@ async def test_a_frame_that_is_left_out_does_not_count_as_a_quick_one(
     assert left_out in ([True, False] * 3, [False, True] * 3)
 
 
+def test_the_slowest_node_stays_known_after_a_change(
+    core: MagicMock, matrix: Virtual, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = _Clock()
+    monkeypatch.setattr(timeit, "default_timer", clock)
+    monkeypatch.setattr(time, "thread_time", clock)
+    built = _run(core, matrix, _shows("plasma2d"), _shows("noise2d"))
+    _take_time(monkeypatch, clock, built.whole_effects["b"], 0.05)
+    while built.slowest_node is None:
+        clock.now += 1 / 60
+        built._render()
+    built.show(_version(core, _shows("plasma2d"), _shows("noise2d", brightness=0.5)))
+    assert built.slowest_node == "b"
+    # Another one takes the most time now.
+    _take_time(monkeypatch, clock, built.whole_effects["a"], 0.2)
+    for _ in range(60):
+        clock.now += 1 / 60
+        built._render()
+    built.show(_version(core, _shows("plasma2d"), _shows("noise2d")))
+    for _ in range(2):
+        built._render()
+    assert built.slowest_node == "a"
+    built.show(_version(core))
+    assert built.slowest_node is None
+
+
 # ---- saved colors and pictures -----------------------------------------------------
 
 
@@ -481,3 +508,41 @@ async def test_a_save_that_the_light_refuses_leaves_the_draft_as_it_was(
     assert all(effect.is_active for effect in running)
     core.drafts.end(draft.id)
     assert not any(effect.is_active for effect in running)
+
+
+@pytest.mark.parametrize("on_a_light", [True, False])
+async def test_other_settings_in_a_draft_are_told_to_nobody(
+    core: MagicMock,
+    matrix: Virtual,
+    caplog: pytest.LogCaptureFixture,
+    *,
+    on_a_light: bool,
+) -> None:
+    """The light's own effect is as it was. Without a light there is nothing to tell."""
+    core.loop = asyncio.get_running_loop()
+    draft = await core.drafts.create(
+        _read(core, _document(_shows("plasma2d"))),
+        duration_s=60,
+        virtual_id=MATRIX if on_a_light else None,
+        shape=Shape(64, 8),
+    )
+    core.events.fire_event.reset_mock()
+    changed = _read(core, _document(_shows("plasma2d", brightness=0.5)))
+    await core.drafts.change(draft.id, description=changed)
+    assert draft.effect.whole_effects["a"].brightness == 0.5
+    told = [call.args[0] for call in core.events.fire_event.call_args_list]
+    assert not [event for event in told if isinstance(event, EffectUpdatedEvent)]
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+
+
+def test_one_that_fades_out_takes_other_rows(
+    core: MagicMock, matrix: Virtual, caplog: pytest.LogCaptureFixture
+) -> None:
+    matrix.replace_config(replace_model(matrix.config, transition_time=5))
+    leaving = _run(core, matrix, _shows("plasma2d"))
+    _next_frame(leaving)
+    matrix.set_effect(BuiltEffect(core, {}, _version(core, _shows("noise2d"))))
+    assert matrix.leaving_effect is leaving
+    matrix.replace_config(replace_model(matrix.config, rows=2))
+    assert _next_frame(leaving).any()
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]

@@ -152,6 +152,8 @@ class BuiltEffect(AudioReactiveEffect):
         self._whole_effects = WholeEffects(ledfx, type(self))
         # What takes the most time while the pace isn't the full one.
         self._slowest_node: str | None = None
+        # Whether another node may take the most time since a change.
+        self._find_slowest_anew = False
         super().__init__(ledfx, config)
         self._whole_effects.take(version.description.whole_effects, None)
 
@@ -254,7 +256,10 @@ class BuiltEffect(AudioReactiveEffect):
         # pace fits now.
         if pace is not None and (pace >= self.pace or not version.has_whole_effects):
             self._pace = PaceKeeper(pace)
-        self._slowest_node = None
+        ids = {node.id for node in version.description.nodes}
+        if self.pace is Pace.FULL or self._slowest_node not in ids:
+            self._slowest_node = None
+        self._find_slowest_anew = True
         self._failure = None
         self._dark = False
         self._started_afresh_at = float("-inf")
@@ -391,11 +396,12 @@ class BuiltEffect(AudioReactiveEffect):
         )
 
     def _find_slowest_node(self, *, effects_take_most: bool) -> None:
-        """Once for each time that it is slowed down. Two that take as long as each
-        other would change places all the time."""
+        """Once for each time that it is slowed down or changed. Two that take as long
+        as each other would change places all the time."""
         if self.pace is Pace.FULL:
             self._slowest_node = None
-        elif self._slowest_node is None:
+        elif self._slowest_node is None or self._find_slowest_anew:
+            self._find_slowest_anew = False
             program = self._running.program
             if effects_take_most:
                 self._slowest_node = self._whole_effects.slowest

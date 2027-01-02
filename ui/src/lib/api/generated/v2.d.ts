@@ -14855,7 +14855,7 @@ export interface components {
             slowed: ("half_size" | "half_rate") | null;
             /**
              * Slowest node
-             * @description The id of the node that takes the most time, while slowed isn't null
+             * @description The id of the node that takes the most time, while slowed isn't null. Null too until that is known
              */
             slowest_node: string | null;
             /** @description live: the sound that every effect hears. test: a made-up beat of 120 a minute, which only this draft hears */

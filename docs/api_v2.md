@@ -311,8 +311,9 @@ Effects, and how people build their own:
   `PATCH` with that light as `virtual_id` shows the draft there again.
 - **When a draft takes too long,** LedFx draws it at half the size, or only every second
   frame (`slowed`), and `slowest_node` is the node that takes the most time. One that is
-  still too slow is refused, or leaves the light. Nodes of the type `effect` only ever
-  slow a draft down: they don't count for that.
+  still too slow is refused, or leaves the light. On a light, nodes of the type `effect`
+  only ever slow a draft down: they don't count for that. On no light they do: a draft
+  whose frames each take LedFx 0.1 seconds of work is no longer drawn there.
 - **A draft needs no light.** `subscribe_draft_preview` shows it on the websocket,
   from its start to its end, wherever it moves. `shape` says what it is drawn on: that
   of its light, as it hangs on the wall, and after that the same, so the preview goes
@@ -327,7 +328,8 @@ Effects, and how people build their own:
   `running_revision` is lower than `revision`, and `problem` says why. If there is
   none before, or it takes too long, the light shows its own effect again. One that
   had worked for a while first starts afresh: when that works, `problem` is set, and
-  `running_revision` stays the same.
+  `running_revision` stays the same. A node of the type `effect` that fails is black, and
+  the rest is drawn: then too `problem` is set, and `running_revision` stays the same.
 - **While no music plays,** `"sound": "test"` lets a draft hear a made-up beat of 120
   a minute, with every source that a setting can follow. Every other light, and the
   saved effect after a save, hears the real sound (`"live"`).

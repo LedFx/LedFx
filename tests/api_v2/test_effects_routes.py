@@ -584,6 +584,38 @@ async def test_an_effect_says_which_of_its_pictures_are_gone(
     assert changed["missing_pictures"] == ["gone.png"]
 
 
+def _effects_of_ledfx(*pictures: str) -> Json:
+    """A layer for each picture, with a GIF player."""
+    nodes: list[Json] = [
+        {
+            "id": f"p{index}",
+            "type": "effect",
+            "params": {
+                "effect": {"type": "gifplayer", "config": {"image_location": src}}
+            },
+        }
+        for index, src in enumerate(pictures)
+    ]
+    return {"version": 1, "nodes": nodes, "output": "p0"}
+
+
+async def test_a_picture_that_an_effect_of_ledfx_lacks_is_named_too(
+    v2_client: Client, tmp_path: Path
+) -> None:
+    core_of(v2_client).config_dir = str(tmp_path)
+    web = "https://example.com/cat.gif"
+    definition = _effects_of_ledfx("gone.gif", web, "builtin://skull.gif", "")
+    saved = await _save(v2_client, "Cats", definition)
+    assert saved["missing_pictures"] == ["gone.gif"]
+    [listed] = await _own(v2_client)
+    assert listed["missing_pictures"] == ["gone.gif"]
+    body: Json = {"definition": definition}
+    draft = await (await v2_client.post("/api/v2/effect-drafts", json=body)).json()
+    assert draft["missing_pictures"] == ["gone.gif"]
+    [draft] = await (await v2_client.get("/api/v2/effect-drafts")).json()
+    assert draft["missing_pictures"] == ["gone.gif"]
+
+
 async def test_a_picture_from_the_web_is_refused(
     v2_client: Client,
 ) -> None:

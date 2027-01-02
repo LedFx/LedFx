@@ -311,8 +311,8 @@ and with many lights that costs more than the drawing.
   all lights, a saved color. While an earlier frame of the light still hangs, a change
   waits only `HANG_AFTER_S` for the present one, or many changes would add up.
 - **What still waits for a frame that hangs**, and the loop with it: a new effect,
-  another draft and taking it off, when it is the draft that hangs; and what else
-  takes the light's or the effect's lock on the loop: new segments, another config, a
+  another draft, and taking off, changing or saving one, when it is the draft that hangs,
+  as an effect of LedFx in its layers may; and what else takes the light's or the effect's lock on the loop: new segments, another config, a
   flash and a color override. So does a change of a music effect that hangs as it
   hears the sound (`audio_data_updated`), not as it is drawn: no frame holds its lock
   then, and stopping it waits for that.

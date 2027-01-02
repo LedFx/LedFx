@@ -2606,7 +2606,7 @@ class Virtual:
                     new.frequency_min, new.frequency_max
                 )
                 # Clear cached effect properties so the changes take effect
-                for effect in (self._active_effect, self._draft):
+                for effect in (*self.shown_effects(), self._draft):
                     if effect is not None and hasattr(
                         effect, "frequency_range_changed"
                     ):
@@ -2614,7 +2614,7 @@ class Virtual:
 
             # if a virtual level config change impacts a 2d effect layout, then trigger an init
             if new.rows != old.rows or new.rotate != old.rotate:
-                for effect in (self._active_effect, self._draft):
+                for effect in (*self.shown_effects(), self._draft):
                     if effect is not None and hasattr(effect, "set_init"):
                         effect.set_init()
 

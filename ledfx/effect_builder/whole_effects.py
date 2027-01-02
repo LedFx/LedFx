@@ -107,7 +107,8 @@ class WholeEffects:
         if running.stored_config == whole.settings and running.config == drawn:
             return
         try:
-            running.update_config(whole.settings)
+            # Who changes the built effect tells of that, if it is on a light at all.
+            running.update_config(whole.settings, is_told=False)
         except Exception:
             _LOGGER.exception("%s refused its new settings", running.name)
 

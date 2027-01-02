@@ -532,10 +532,14 @@ class Effect(BaseRegistry):
     def get_combined_default_schema(cls) -> dict[str, object]:
         return dict(_default_settings(cls.config_model()))
 
-    def update_config(self, config, timeout: float = -1) -> bool:
+    def update_config(
+        self, config, timeout: float = -1, *, is_told: bool = True
+    ) -> bool:
         """Change some settings; the others stay. False, and nothing is changed, if
         the effect's lock isn't free within timeout seconds, as a frame that hangs
-        holds it. Without a timeout it waits for as long as that takes."""
+        holds it. Without a timeout it waits for as long as that takes. is_told:
+        whether it is an effect of the light itself, so that who follows the light
+        hears of it."""
         if isinstance(config, PluginConfig):
             config = config.as_dict()  # effects are created from a validated model
         sent = sorted(config)
@@ -580,7 +584,7 @@ class Effect(BaseRegistry):
             # Not the values: the address of an image can hold a login or token.
             _LOGGER.debug("Effect %s: changed %s", self.NAME, sent)
 
-            if self._virtual:
+            if self._virtual and is_told:
                 self._ledfx.events.fire_event(
                     EffectUpdatedEvent(self.id, self._virtual.id)
                 )

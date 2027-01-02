@@ -23,7 +23,7 @@ from ledfx.effect_builder.description import (
     read_description,
     with_palette_id_replaced,
 )
-from ledfx.effect_builder.program import all_pictures, picture_srcs
+from ledfx.effect_builder.program import all_pictures, pictures_to_have
 from ledfx.effect_builder.saved_type import (
     EffectChange,
     SavedEffect,
@@ -130,7 +130,7 @@ class SavedEffects:
             raise NotFound("Effect", effect_id)
         problems = self._problems.get(effect_id, ())
         saved_type = self._types.get(effect_id)
-        pictures = picture_srcs(saved_type.DESCRIPTION) if saved_type else frozenset()
+        pictures = pictures_to_have(saved_type.DESCRIPTION) if saved_type else set()
         return SavedEntry(effect_id, stored.name, stored.definition, problems, pictures)
 
     def own_or_raise(self, effect_id: str, refusal: Sentence) -> SavedEntry:

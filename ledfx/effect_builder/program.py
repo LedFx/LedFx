@@ -37,6 +37,8 @@ from ledfx.effect_builder.parameters import (
 )
 from ledfx.effect_builder.pictures import Pictures
 from ledfx.effect_builder.sources import SOURCES, SourceName
+from ledfx.images import is_url
+from ledfx.utils import builtin_src
 
 # In float32 the time of a whole day moves in steps of 8 ms, and what it moves
 # gets rough.
@@ -279,6 +281,12 @@ def all_pictures(description: Description) -> set[str]:
         if (src := node.effect.settings.as_dict().get(name)) and isinstance(src, str)
     }
     return picture_srcs(description) | in_effects
+
+
+def pictures_to_have(description: Description) -> set[str]:
+    """Those of all_pictures that LedFx is to have: one from the web is on no list."""
+    with_builtin_names = map(builtin_src, all_pictures(description))
+    return {src for src in with_builtin_names if src and not is_url(src)}
 
 
 def _pictures_of(nodes: Iterable[Node]) -> set[str]:

@@ -18277,7 +18277,7 @@
                 "type": "null"
               }
             ],
-            "description": "The id of the node that takes the most time, while slowed isn't null",
+            "description": "The id of the node that takes the most time, while slowed isn't null. Null too until that is known",
             "title": "Slowest node"
           },
           "sound": {
