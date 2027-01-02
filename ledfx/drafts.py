@@ -38,6 +38,7 @@ from ledfx.effect_builder.effect import (
 )
 from ledfx.effect_builder.follow import Signals
 from ledfx.effect_builder.frame import Floats
+from ledfx.effect_builder.made_up_audio import MadeUpAudio
 from ledfx.effect_builder.made_up_sound import made_up_sound
 from ledfx.effect_builder.pace import Pace
 from ledfx.effect_builder.pictures import Pictures, without_missing
@@ -127,7 +128,7 @@ class DraftEffect(BuiltEffect):
         self._draft_id = draft_id
         self._revisions = WeakKeyDictionary({version: 1})
         self._on_change = on_change  # on the drawing thread
-        self.sound = DraftSound.LIVE  # set on the loop, and read for each frame
+        self._made_up_audio: MadeUpAudio | None = None  # while it hears that
         self._shape: Shape | None = None
         super().__init__(ledfx, {}, version)
         self._status = self._present_status()
@@ -137,6 +138,20 @@ class DraftEffect(BuiltEffect):
         """As the last frame or change left it. The drawing thread may be in the middle
         of a frame: nobody sees half of what that changes."""
         return self._status
+
+    @property
+    def sound(self) -> DraftSound:
+        return DraftSound.LIVE if self._made_up_audio is None else DraftSound.TEST
+
+    @sound.setter
+    def sound(self, sound: DraftSound) -> None:
+        """Loop only. With another sound it waits for the lock."""
+        if sound is self.sound:
+            return
+        audio = MadeUpAudio(self._ledfx) if sound is DraftSound.TEST else None
+        with self.lock:
+            self._made_up_audio = audio
+            self._whole_effects.listen_to(audio)
 
     def _present_status(self) -> _Status:
         """For a caller that holds self.lock."""
@@ -182,12 +197,14 @@ class DraftEffect(BuiltEffect):
 
     @override
     def _present_signals(self) -> Signals:
-        if self.sound is DraftSound.TEST:
+        if self._made_up_audio is not None:
             return made_up_sound(self.now)
         return super()._present_signals()
 
     @override
     def render(self) -> None:
+        if self._made_up_audio is not None and self.whole_effects:
+            self._made_up_audio.play_until(self.now)
         super().render()
         if self._virtual is not None:
             self._shape = shape_of(self._virtual)
@@ -475,9 +492,11 @@ class Drafts:
         if "duration_s" in changes and draft.takes("duration", number):
             has_changed |= changes["duration_s"] != draft.duration_s
             draft.duration_s = changes["duration_s"]
+        sound = changes.get("sound", draft.effect.sound)
         if "sound" in changes and draft.takes("sound", number):
-            has_changed |= changes["sound"] is not draft.effect.sound
-            draft.effect.sound = changes["sound"]
+            has_changed |= sound is not draft.effect.sound
+            with self._between_frames(draft):
+                draft.effect.sound = sound
         self._renew(draft)
         if "name" in changes and draft.takes("name", number) and name != draft.name:
             has_changed = True

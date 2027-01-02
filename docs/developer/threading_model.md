@@ -548,7 +548,10 @@ Take locks in this order, and never the other way round:
    it while it tells everybody about a block, so what subscribes must wait for no
    other lock of this list. An effect only tries to take its own. A part of an effect
    is drawn while the lock of that effect is held, and tries `block_lock` then: as
-   it never waits for it, the order holds.
+   it never waits for it, the order holds. The made-up sound of a draft
+   (`ledfx/effect_builder/made_up_audio.py`) has a `block_lock` of its own. The drawing
+   thread takes that one while it holds the lock of the draft's effect, to tell the
+   effects in its layers
 3. `Effect.lock` (`ledfx/effects/__init__.py`). An effect that runs others as its
    parts (`ledfx/effects/parts.py`) takes its own first, then that of a part. The
    audio thread tells the parts themselves, and never takes the lock of the effect

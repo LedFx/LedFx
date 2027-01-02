@@ -79,9 +79,8 @@ class PaletteLookup(Protocol):
         ...
 
 
-class AudioFeed(Protocol):
-    """The AudioService as effects use it: subscribe to the audio frames,
-    and read the analysis. Safe from any thread."""
+class SoundFeed(Protocol):
+    """Where an effect gets the sound from."""
 
     def subscribe(self, callback: AudioCallback) -> AudioAnalysisSource:
         """Call callback on every audio frame, starting the source if need
@@ -91,6 +90,11 @@ class AudioFeed(Protocol):
     def unsubscribe(self, callback: AudioCallback) -> None:
         """Stop calling callback."""
         ...
+
+
+class AudioFeed(SoundFeed, Protocol):
+    """The AudioService as effects use it: subscribe to the audio frames,
+    and read the analysis. Safe from any thread."""
 
     @property
     def min_volume(self) -> float:

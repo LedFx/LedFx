@@ -24,6 +24,7 @@ from ledfx.effects.parts import PartsLight, RunningParts
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
     from ledfx.devices import MatrixShape
+    from ledfx.plugin_host import SoundFeed
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -51,6 +52,7 @@ class WholeEffects:
     def __init__(self, ledfx: "LedFxCore", owner: type[Effect]) -> None:
         self._ledfx = ledfx
         self._parts = RunningParts(owner)
+        self._feed: SoundFeed | None = None
         # Those that another built effect runs now; None while none took over.
         self._handed_over: Collection[Effect] | None = None
         # Seconds that they took in this frame, and that this thread worked for them.
@@ -58,6 +60,8 @@ class WholeEffects:
         self.worked = 0.0
         # Seconds that each takes as a rule.
         self._usual: dict[str, float] = {}
+        # Those that the last frame had: not one in a hidden layer.
+        self._drawn: set[str] = set()
 
     @property
     def running(self) -> Mapping[str, Effect]:
@@ -141,7 +145,13 @@ class WholeEffects:
     ) -> None:
         """The successor didn't come to the light. Those that it stopped start anew."""
         self._handed_over = None
+        self._parts.listen_to(self._feed)
         self.take(wanted, light)
+
+    def listen_to(self, feed: "SoundFeed | None") -> None:
+        """Have them hear this. None: what LedFx hears."""
+        self._feed = feed
+        self._parts.listen_to(feed)
 
     def frequency_range_changed(self) -> None:
         self._parts.frequency_range_changed()
@@ -153,6 +163,7 @@ class WholeEffects:
 
     def begin_frame(self) -> None:
         self.taken = self.worked = 0.0
+        self._drawn.clear()
 
     def draw(self, name: str, wall: Wall) -> Image:
         """The next picture of one."""
@@ -170,12 +181,13 @@ class WholeEffects:
         self.worked += time.thread_time() - worked_before
         usual = self._usual.get(name, taken)
         self._usual[name] = usual + (taken - usual) * _SHARE_OF_LAST_FRAME
+        self._drawn.add(name)
         return image
 
     @property
     def slowest(self) -> str | None:
         """The node of the one that takes the most time."""
-        return max(self._usual, key=self._usual.__getitem__, default=None)
+        return max(self._drawn, key=self._usual.__getitem__, default=None)
 
     @property
     def failed(self) -> str | None:

@@ -122,11 +122,11 @@ def pictures(
     monkeypatch.setattr(np.random, "RandomState", SameEachTime)
     clock = Clock(monkeypatch)
     start = clock.now
+    player = Player()
     # Rises by 20 a second, for Number.
     monkeypatch.setattr(
-        ledfx.audio_service, "tempo_bpm", lambda: 100 + 20 * (clock.now - start)
+        player.source, "tempo_bpm", lambda: 100 + 20 * (clock.now - start)
     )
-    player = Player()
     monkeypatch.setattr(player.source, "volume", player.volume)
     monkeypatch.setattr(player.source, "_audio_stream_active", True, raising=False)
     effect = started(ledfx, effect_type, **settings)

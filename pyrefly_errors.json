@@ -1833,16 +1833,6 @@
     {
       "path": "ledfx/effects/audio.py",
       "name": "implicit-any-parameter",
-      "concise_description": "`subscribe` is missing an annotation for parameter `callback`"
-    },
-    {
-      "path": "ledfx/effects/audio.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`unsubscribe` is missing an annotation for parameter `callback`"
-    },
-    {
-      "path": "ledfx/effects/audio.py",
-      "name": "implicit-any-parameter",
       "concise_description": "`update_config_in_turn` is missing an annotation for parameter `config`"
     },
     {
@@ -3449,11 +3439,6 @@
       "path": "ledfx/effects/keybeat2d.py",
       "name": "implicit-any-parameter",
       "concise_description": "`audio_data_updated` is missing an annotation for parameter `data`"
-    },
-    {
-      "path": "ledfx/effects/keybeat2d.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `volume`"
     },
     {
       "path": "ledfx/effects/keybeat2d.py",
@@ -5789,11 +5774,6 @@
       "path": "ledfx/effects/vumeter.py",
       "name": "implicit-any-parameter",
       "concise_description": "`audio_data_updated` is missing an annotation for parameter `data`"
-    },
-    {
-      "path": "ledfx/effects/vumeter.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `volume`"
     },
     {
       "path": "ledfx/effects/vumeter.py",

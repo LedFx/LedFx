@@ -331,7 +331,8 @@ Effects, and how people build their own:
   `running_revision` stays the same. A node of the type `effect` that fails is black, and
   the rest is drawn: then too `problem` is set, and `running_revision` stays the same.
 - **While no music plays,** `"sound": "test"` lets a draft hear a made-up beat of 120
-  a minute, with every source that a setting can follow. Every other light, and the
+  a minute, with every source that a setting can follow. Nodes of the type `effect` hear
+  it too. Every other light, and the
   saved effect after a save, hears the real sound (`"live"`).
 - **After saving,** the light runs the saved effect from where the draft was. If it
   has its own settings for that effect, it uses them: with a brightness of 0.2, it

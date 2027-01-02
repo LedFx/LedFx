@@ -14,6 +14,7 @@ from numpy.typing import NDArray
 
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import replace_model
+from ledfx.drafts import Draft, DraftSound
 from ledfx.drawing import LeftOut
 from ledfx.effect_builder.description import (
     Description,
@@ -22,15 +23,18 @@ from ledfx.effect_builder.description import (
 )
 from ledfx.effect_builder.drawing import DRAWERS
 from ledfx.effect_builder.effect import BuiltEffect
+from ledfx.effect_builder.made_up_audio import MadeUpAudio
 from ledfx.effect_builder.pace import Pace
 from ledfx.effect_builder.screen import Screen, Shape
 from ledfx.effect_builder.version import Version, version_of
-from ledfx.effects import Effect
+from ledfx.effects import Effect, EffectRegistry, is_usable_as_layer
+from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.temporal import TemporalEffect
 from ledfx.effects.twod import Twod
 from ledfx.errors import LedFxError
 from ledfx.events import EffectUpdatedEvent
 from ledfx.virtuals import Virtual
+from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import cfg, running_core
 
 Json = dict[str, object]
@@ -419,6 +423,26 @@ def test_the_slowest_node_stays_known_after_a_change(
     assert built.slowest_node is None
 
 
+def test_one_in_a_hidden_layer_is_not_the_slowest(
+    core: MagicMock, matrix: Virtual, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = _Clock()
+    monkeypatch.setattr(timeit, "default_timer", clock)
+    monkeypatch.setattr(time, "thread_time", clock)
+    both = _shows("plasma2d"), _shows("noise2d")
+    built = _run(core, matrix, *both)
+    _take_time(monkeypatch, clock, built.whole_effects["a"], 0.05)
+    _take_time(monkeypatch, clock, built.whole_effects["b"], 0.1)
+    while built.slowest_node is None:
+        clock.now += 1 / 60
+        built._render()
+    assert built.slowest_node == "b"
+    built.show(_version(core, *both, hidden="b"))
+    for _ in range(2):  # one of them is left out
+        built._render()
+    assert built.slowest_node == "a"
+
+
 # ---- saved colors and pictures -----------------------------------------------------
 
 
@@ -471,6 +495,117 @@ def test_the_picture_of_one_is_in_use(core: MagicMock) -> None:
     saved = core.saved_effects.create("Mine", _read(core, _document(shows_it)))
     assert saved.id in core.saved_effects.drawing_picture("mine.gif".__eq__)
     assert not core.saved_effects.drawing_picture("other.gif".__eq__)
+
+
+# ---- the made-up beat ----------------------------------------------------------------
+
+
+def _sources(built: BuiltEffect) -> set[object]:
+    """What its effects of LedFx hear."""
+    effects = built.whole_effects.values()
+    return {e.audio for e in effects if isinstance(e, AudioReactiveEffect)}
+
+
+async def _draft(core: MagicMock, sound: DraftSound, *effects: Json) -> Draft:
+    core.loop = asyncio.get_running_loop()
+    description = _read(core, _document(*effects))
+    return await core.drafts.create(
+        description, duration_s=60, virtual_id=MATRIX, sound=sound
+    )
+
+
+async def test_they_hear_the_made_up_beat_while_the_draft_does(
+    core: MagicMock, matrix: Virtual
+) -> None:
+    draft = await _draft(core, DraftSound.LIVE, _shows("energy"))
+    [live] = _sources(draft.effect)
+    await core.drafts.change(draft.id, sound=DraftSound.TEST)
+    [made_up] = _sources(draft.effect)
+    assert isinstance(made_up, MadeUpAudio)
+    draft.effect._render()
+    assert made_up.block_number > 0
+
+    both = _read(core, _document(_shows("energy"), _shows("bands_matrix")))
+    await core.drafts.change(draft.id, description=both)
+    assert len(draft.effect.whole_effects) == 2
+    assert _sources(draft.effect) == {made_up}
+
+    await core.drafts.change(draft.id, sound=DraftSound.LIVE)
+    assert _sources(draft.effect) == {live}
+    blocks = made_up.block_number
+    draft.effect._render()
+    assert made_up.block_number == blocks
+
+
+async def test_the_saved_effect_hears_the_real_sound(
+    core: MagicMock, matrix: Virtual, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    draft = await _draft(core, DraftSound.TEST, _shows("energy"))
+    before = _sources(draft.effect)
+
+    def refuses(*_args: object, **_settings: object) -> None:
+        raise LedFxError("no")
+
+    with monkeypatch.context() as refused:
+        refused.setattr(core.virtuals, "_start_effect", refuses)
+        with pytest.raises(LedFxError):
+            core.drafts.save(draft.id, name="Mine")
+    assert _sources(draft.effect) == before
+    core.drafts.save(draft.id, name="Ours")
+    saved = matrix.active_effect
+    assert isinstance(saved, BuiltEffect)
+    [heard] = _sources(saved)
+    assert not isinstance(heard, MadeUpAudio)
+
+
+_THAT_HEAR = sorted(
+    name
+    for name, effect in EffectRegistry(fake_ledfx()).classes().items()
+    if issubclass(effect, AudioReactiveEffect) and is_usable_as_layer(effect)
+)
+
+
+@pytest.mark.parametrize("effect_type", _THAT_HEAR)
+async def test_every_effect_can_hear_the_made_up_beat(
+    core: MagicMock,
+    matrix: Virtual,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    effect_type: str,
+) -> None:
+    clock = _Clock()
+    monkeypatch.setattr(timeit, "default_timer", clock)
+    draft = await _draft(core, DraftSound.TEST, _shows(effect_type))
+    shown = draft.effect.whole_effects["a"]
+    assert isinstance(shown, AudioReactiveEffect)
+    for _ in range(40):
+        clock.now += 1 / 60
+        if isinstance(shown, TemporalEffect):
+            shown.step()
+        draft.effect._render()
+    assert draft.effect.failure is None
+    assert shown.audio is not None
+    assert shown._block_heard == shown.audio.block_number
+    # One that fails as it hears a block is only logged.
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
+
+
+async def test_what_follows_the_sound_moves_with_the_made_up_beat(
+    core: MagicMock, matrix: Virtual, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = _Clock()
+    monkeypatch.setattr(timeit, "default_timer", clock)
+    lit = {}
+    for sound in DraftSound:
+        draft = await _draft(core, sound, _shows("vumeter"))
+        frames = []
+        for _ in range(60):
+            clock.now += 1 / 60
+            frames.append(float(_next_frame(draft.effect).sum()))
+        lit[sound] = np.ptp(frames)
+        core.drafts.end(draft.id)
+    assert lit[DraftSound.LIVE] == 0
+    assert lit[DraftSound.TEST] > 0
 
 
 # ---- from a draft to the saved effect ------------------------------------------------

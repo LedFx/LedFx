@@ -47,7 +47,12 @@ from ledfx.integrations.wled_audio_sync import (
 from ledfx.trouble import Trouble, TroubleCode
 from ledfx.utils import WLED
 from ledfx.wled_audio_reactive import LockedWithPin, Reading, SettingChange, WledSetUp
-from ledfx.wled_sound import SILENCE, WLED_SOUND_GROUP, _packet
+from ledfx.wled_sound import (
+    SILENCE,
+    WLED_SOUND_GROUP,
+    WLED_SOUND_PORT,
+    _packet,
+)
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.device_core import real_devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -92,7 +97,9 @@ def networks(monkeypatch: pytest.MonkeyPatch) -> list[IPv4Interface]:
 
 @pytest.fixture
 def port() -> int:
-    return port_of_its_own()
+    """Not the one that every WLED begins with: nothing would be left to change."""
+    port = port_of_its_own()
+    return port if port != WLED_SOUND_PORT else port_of_its_own()
 
 
 @pytest.fixture

@@ -495,8 +495,8 @@ class Keybeat2d(Twod, GifBase):
             self.beat = (data.bar_oscillator() % 2) / 2
         else:
             self.beat = data.beat_oscillator()
-        vol = max(0, min(1, self.audio.volume(filtered=False)))
-        self.above_min_vol = vol >= self._ledfx.audio_service.min_volume
+        vol = max(0, min(1, data.volume(filtered=False)))
+        self.above_min_vol = vol >= data.min_volume
 
         # Teleplot.send(f"beat:{self.beat}")
         # Teleplot.send(f"vol:{vol}")

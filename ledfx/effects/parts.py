@@ -28,7 +28,7 @@ from ledfx.effects.twod import Twod, image_of
 
 if TYPE_CHECKING:
     from ledfx.devices import MatrixShape
-    from ledfx.plugin_host import EffectHost
+    from ledfx.plugin_host import EffectHost, SoundFeed
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -58,6 +58,8 @@ class RunningParts:
         self._parts: Mapping[str, Effect] = {}
         # The settings with which each part failed last, so that it is logged once.
         self._failed_with: dict[str, PluginConfig] = {}
+        # What they hear. None: what LedFx hears.
+        self._feed: SoundFeed | None = None
         # What each part showed last, for its preview. Replaced, as _parts is.
         self._shown: Mapping[str, Image.Image] = {}
         # The last picture of a part that another one has replaced, until that has
@@ -83,6 +85,8 @@ class RunningParts:
         none there. The other parts run on. Returns the one before, for the caller to
         stop."""
         before = self._parts.get(name)
+        if isinstance(part, AudioReactiveEffect):
+            part.listen_to(self._feed)
         if part is not None and name in self._shown:
             until = time.perf_counter() + LONGEST_WAIT_FOR_A_STEP_S
             self._until_it_steps[name] = (self._shown[name], until)
@@ -123,6 +127,14 @@ class RunningParts:
         for name, part in self._parts.items():
             if part.is_active:
                 self.stop(name, part)
+
+    def listen_to(self, feed: "SoundFeed | None") -> None:
+        """Have all of them hear this, also those that come later. None: what LedFx
+        hears."""
+        self._feed = feed
+        for part in self._parts.values():
+            if isinstance(part, AudioReactiveEffect):
+                part.listen_to(feed)
 
     def frequency_range_changed(self) -> None:
         """The light has a new frequency range."""
