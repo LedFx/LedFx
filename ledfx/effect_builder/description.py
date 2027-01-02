@@ -140,6 +140,11 @@ class Description:
         """The effects of LedFx that it draws, by their nodes."""
         return {node.id: node.effect for node in self.drawn_nodes if node.effect}
 
+    def node_of_dial(self, dial_id: str) -> Node | None:
+        """None: it has no such dial."""
+        nodes = {node.id: node for node in self.nodes}
+        return next((nodes[d.node] for d in self.dials if d.id == dial_id), None)
+
 
 class _Whole(BaseModel):
     """The document, its nodes and dials not looked into."""

@@ -447,6 +447,12 @@ class Effect(BaseRegistry):
         yield None, self
         yield from self.parts.items()
 
+    def joins_change_of_all(self, setting: str, *, automatic: bool) -> bool:
+        """Whether a change of every effect at once is for this setting of it too.
+        automatic: for the colors of a cover, which leave those alone that are to keep
+        their own."""
+        return not (automatic and keeps_its_colors(self.config))
+
     def to_store(self) -> EffectEntry:
         """It and its parts, with their settings as they are stored."""
         return EffectEntry(
@@ -739,6 +745,11 @@ def without_missing_virtuals(
         if settings.get(name) and settings[name] not in virtual_ids
     }
     return config.with_values(**defaults) if defaults else config
+
+
+def keeps_its_colors(settings: PluginConfig) -> bool:
+    """Whether somebody chose where an effect with these settings has its colors from."""
+    return getattr(settings, "gradient_source", "auto") != "auto"
 
 
 def is_usable_as_layer(effect: type[Effect]) -> bool:

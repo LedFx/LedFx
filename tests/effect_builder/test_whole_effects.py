@@ -14,7 +14,7 @@ from numpy.typing import NDArray
 
 from ledfx.api.v2.models.schemas import EffectSchema
 from ledfx.configuration.fields import VirtualId
-from ledfx.configuration.models import replace_model
+from ledfx.configuration.models import GlobalEffectUpdate, replace_model
 from ledfx.drafts import Draft, DraftSound
 from ledfx.drawing import LeftOut
 from ledfx.effect_builder.description import (
@@ -827,3 +827,35 @@ def test_one_that_fades_out_takes_other_rows(
     matrix.replace_config(replace_model(matrix.config, rows=2))
     assert _next_frame(leaving).any()
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+
+
+# ---- new colors for all lights ---------------------------------------------------
+
+
+def _with_gradient_for_all(core: MagicMock, *, automatic: bool) -> object:
+    core.virtuals.apply_global_config(
+        GlobalEffectUpdate(gradient="#00ff00"), automatic=automatic
+    )
+    light = core.virtuals.get_or_raise(MATRIX)
+    return light.active_effect.config.gradient
+
+
+@pytest.mark.parametrize("source", ["auto", "manual", "album"])
+@pytest.mark.parametrize("automatic", [True, False])
+@pytest.mark.parametrize("is_dial", [True, False])
+def test_the_colors_of_a_cover_leave_an_effect_in_a_layer_alone_as_by_itself(
+    core: MagicMock, source: str, automatic: bool, is_dial: bool
+) -> None:
+    own = {"gradient": "#ff0000", "gradient_source": source}
+    core.virtuals.set_effect(MATRIX, "gradient", cfg(own))
+    by_itself = _with_gradient_for_all(core, automatic=automatic)
+
+    dials = {"gradient": ("a", "gradient")}
+    settings: dict[str, object] = {"gradient": "#ff0000"}
+    if is_dial:  # the light says it, and not what was saved
+        dials["source"] = ("a", "gradient_source")
+        settings["source"] = source
+        del own["gradient_source"]
+    document = _with_dials(_document(_shows("gradient", **own)), **dials)
+    _save_and_run(core, document, **settings)
+    assert _with_gradient_for_all(core, automatic=automatic) == by_itself
