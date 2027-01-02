@@ -23,6 +23,7 @@ from ledfx.effects.temporal import TemporalEffect
 from ledfx.events import LedFxShutdownEvent, VirtualPauseEvent
 from ledfx.scenes import SceneManager
 from ledfx.virtuals import Virtual, VirtualChanges
+from tests.test_utilities.clock import HandClock
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.device_core import add_device, real_devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -632,6 +633,8 @@ async def test_black_arrives_also_when_the_device_opens_its_output_again(
     receiver = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     receiver.bind(("127.0.0.1", 0))
     receiver.setblocking(False)
+    clock = HandClock()
+    monkeypatch.setattr("ledfx.virtuals.time", SimpleNamespace(perf_counter=clock))
     core = install_virtuals(fake_ledfx({"flush_on_deactivate": True}))
     core.loop = asyncio.get_running_loop()
     core.drawing = Drawing()
@@ -653,16 +656,22 @@ async def test_black_arrives_also_when_the_device_opens_its_output_again(
     packets: list[bytes] = []
 
     async def receive_until(is_it: Callable[[], bool]) -> None:
+        """The light's clock goes one step on when a picture has arrived. By the real
+        time, the fade could be over before the device changes, if the computer is
+        busy for a second."""
         async with asyncio.timeout(10):
             while not is_it():
+                received = len(packets)
                 with contextlib.suppress(BlockingIOError):
                     while True:
                         packets.append(receiver.recv(2000))
+                if len(packets) > received:
+                    clock.now += 0.25
                 await asyncio.sleep(0.005)
 
     try:
         await receive_until(lambda: bool(packets) and max(packets[-1][2:]) == 255)
-        light.take_transition("Add", 1)
+        light.take_transition("Add", 5)
         core.virtuals.set_active(STRIP, False)
         await receive_until(lambda: max(packets[-1][2:]) < 200)
 
