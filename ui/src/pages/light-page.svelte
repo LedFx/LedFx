@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { MediaQuery } from 'svelte/reactivity';
+	import { MediaQuery, SvelteSet } from 'svelte/reactivity';
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
 	import MaximizeIcon from '@lucide/svelte/icons/maximize';
 	import SlidersIcon from '@lucide/svelte/icons/sliders-horizontal';
@@ -84,11 +84,11 @@
 	const shown = $derived(part?.light ?? light);
 	const running = $derived(part ? part.effect : light?.effect);
 	/** It ran here at some time since the page opened, so whoever tried another one can go back to it. */
-	let blenderOn = $state<string>();
+	const hadOne = new SvelteSet<string>();
 	$effect.pre(() => {
-		if (running?.type === BLENDER) blenderOn = shown?.id;
+		if (running?.type === BLENDER) hadOne.add(shown!.id);
 	});
-	const hadBlender = $derived(!!blenderOn && blenderOn === shown?.id);
+	const hadBlender = $derived(!!shown && hadOne.has(shown.id));
 	const offers = ({ id, usableAsPart, onlyAsPart }: EffectType) =>
 		part?.isOwn ? usableAsPart : !onlyAsPart && (id !== BLENDER || hadBlender);
 	const effects = $derived(ledfx.effectTypes.filter(offers));
