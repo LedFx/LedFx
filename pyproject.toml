@@ -53,7 +53,7 @@ dependencies = [
     "dbus-fast>=5.0.22,<6.0.0; sys_platform == \"linux\"",
 ]
 name = "LedFx"
-version = "3.1.0-dev0"
+version = "3.1.0"
 description = "A network based light effect controller"
 readme = "README.md"
 
