@@ -134,7 +134,7 @@ export interface components {
              * @constant
              */
             type: "control_in_use";
-            /** @description Null when so much moves on a desk, as with a chase that has just begun, that LedFx can't tell which channel somebody moves. A later message can name another one than this */
+            /** @description Null when something moves on a desk, and LedFx can't tell whether somebody moves it: a chase, say. A later message can name one, or another one than this */
             used: components["schemas"]["UsedControl"] | null;
         };
         /**
@@ -865,6 +865,9 @@ export interface components {
          *     tells of that one, whenever it sends something else. What sends by itself is left
          *     out: OSC messages that came in the 2 seconds before, and channels of a desk that go
          *     on moving as they did until now.
+         *
+         *     When something moves on a desk and none of it can be named, one message says so. That
+         *     is so beside a chase until somebody moves a fader.
          *
          *     What runs on a desk can still look like a hand. So show people what was found before
          *     you set it up, and go on reading: when somebody moves another channel later, or

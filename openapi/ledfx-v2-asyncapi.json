@@ -430,7 +430,7 @@
         "summary": "Hear which resources change."
       },
       "SubscribeControls": {
-        "description": "Nothing comes until somebody uses one, over OSC or on a lighting desk. Then LedFx\ntells of that one, whenever it sends something else. What sends by itself is left\nout: OSC messages that came in the 2 seconds before, and channels of a desk that go\non moving as they did until now.\n\nWhat runs on a desk can still look like a hand. So show people what was found before\nyou set it up, and go on reading: when somebody moves another channel later, or\nsomething that sends OSC, a message names that one instead. One that sends OSC stays.\nClose the subscription to end the search, and subscribe again to find another.",
+        "description": "Nothing comes until somebody uses one, over OSC or on a lighting desk. Then LedFx\ntells of that one, whenever it sends something else. What sends by itself is left\nout: OSC messages that came in the 2 seconds before, and channels of a desk that go\non moving as they did until now.\n\nWhen something moves on a desk and none of it can be named, one message says so. That\nis so beside a chase until somebody moves a fader.\n\nWhat runs on a desk can still look like a hand. So show people what was found before\nyou set it up, and go on reading: when somebody moves another channel later, or\nsomething that sends OSC, a message names that one instead. One that sends OSC stays.\nClose the subscription to end the search, and subscribe again to find another.",
         "name": "subscribe_controls",
         "payload": {
           "$ref": "#/components/schemas/SubscribeControls"
@@ -764,7 +764,7 @@
                 "type": "null"
               }
             ],
-            "description": "Null when so much moves on a desk, as with a chase that has just begun, that LedFx can't tell which channel somebody moves. A later message can name another one than this"
+            "description": "Null when something moves on a desk, and LedFx can't tell whether somebody moves it: a chase, say. A later message can name one, or another one than this"
           }
         },
         "required": [
@@ -2098,7 +2098,7 @@
       },
       "SubscribeControls": {
         "additionalProperties": false,
-        "description": "Find the button or the fader that somebody uses from now on.\n\nNothing comes until somebody uses one, over OSC or on a lighting desk. Then LedFx\ntells of that one, whenever it sends something else. What sends by itself is left\nout: OSC messages that came in the 2 seconds before, and channels of a desk that go\non moving as they did until now.\n\nWhat runs on a desk can still look like a hand. So show people what was found before\nyou set it up, and go on reading: when somebody moves another channel later, or\nsomething that sends OSC, a message names that one instead. One that sends OSC stays.\nClose the subscription to end the search, and subscribe again to find another.",
+        "description": "Find the button or the fader that somebody uses from now on.\n\nNothing comes until somebody uses one, over OSC or on a lighting desk. Then LedFx\ntells of that one, whenever it sends something else. What sends by itself is left\nout: OSC messages that came in the 2 seconds before, and channels of a desk that go\non moving as they did until now.\n\nWhen something moves on a desk and none of it can be named, one message says so. That\nis so beside a chase until somebody moves a fader.\n\nWhat runs on a desk can still look like a hand. So show people what was found before\nyou set it up, and go on reading: when somebody moves another channel later, or\nsomething that sends OSC, a message names that one instead. One that sends OSC stays.\nClose the subscription to end the search, and subscribe again to find another.",
         "properties": {
           "id": {
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
