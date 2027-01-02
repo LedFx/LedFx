@@ -346,8 +346,8 @@ test('the gradient of a mask never takes the colors of an album', () => {
 });
 
 test('a dial gets a name only when it has none', () => {
-	const named = labelDial(openDial(look, width), width, 'Width of Waves');
-	expect(labelOfDial(named, width)).toBe('Width of Waves');
+	const named = labelDial(openDial(look, width), width, 'Waves: Width');
+	expect(labelOfDial(named, width)).toBe('Waves: Width');
 	expect(labelDial(named, width, 'Other')).toBe(named);
 	expect(labelOfDial(look, width)).toBeUndefined();
 });

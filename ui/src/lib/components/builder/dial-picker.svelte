@@ -62,7 +62,9 @@
 			// Two of one name can't be told apart on a light, where the effect itself has some too.
 			const isShared =
 				OF_EVERY_EFFECT.includes(field.key) || shown.filter((each) => each === name).length > 1;
-			const label = isShared ? labelWithLayer(name, names.get(layer.key)!) : name;
+			const label = isShared
+				? labelWithLayer(field.label, names.get(layer.key)!, place.part === 'mask')
+				: name;
 			if (label !== field.label) now = looks.labelDial(now, place, label);
 		}
 		const gradients = chosen.filter(({ field }) => field.kind === 'gradient');

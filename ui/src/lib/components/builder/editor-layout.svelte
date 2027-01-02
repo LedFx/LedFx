@@ -27,7 +27,7 @@
 	import LayerList from './layer-list.svelte';
 	import LayerSettings from './layer-settings.svelte';
 	import OnceRead from './once-read.svelte';
-	import { layerNames, settingsOf, typeName, valueAt, type Setting } from './stack';
+	import { labelWithLayer, layerNames, settingsOf, typeName, valueAt, type Setting } from './stack';
 	import type { DraftState, NodeType } from './types';
 
 	type Part = Place['part'];
@@ -113,8 +113,9 @@
 			const place = looks.placeOfDial(look, dial);
 			const setting = settings.find((each) => looks.same(each.place, place));
 			if (!setting) return [];
-			const label = dial.label ?? setting.field.label;
-			return [{ ...setting, field: { ...setting.field, label, advanced: false } as Field }];
+			const label = dial.label ?? undefined;
+			const field = { ...setting.field, advanced: false, ...(label && { label }) } as Field;
+			return [{ ...setting, label, field }];
 		});
 		return opened.filter(({ id }, at) => opened.findIndex((each) => each.id === id) === at);
 	});
@@ -179,20 +180,33 @@
 		return looks.setParam(from, place, value);
 	}
 
-	function set(layer: Layer, part: Part, field: Field, value: Param) {
+	const nameOf = (layer: Layer, part: Part, { label }: Field) =>
+		labelWithLayer(label, names.get(layer.key)!, part === 'mask');
+
+	function set(
+		layer: Layer,
+		part: Part,
+		field: Field,
+		value: Param,
+		what = nameOf(layer, part, field)
+	) {
 		const id = `${layer.key}.${part}.${field.key}`;
 		history.change(written(layer, part, field, value), {
-			what: m.editor_layout_change_setting({ setting: field.label, layer: names.get(layer.key)! }),
+			what,
 			group: groupOf(id, valueAt(layer, part, field.key), value)
 		});
 	}
 
-	/** by: the setting of it that changed, or the name of the effect or preset that was chosen. */
+	/**
+	 * by: the setting of it that changed, or the name of the effect or preset that was chosen. called: what a
+	 * light calls that setting.
+	 */
 	function setEffect(
 		layer: Layer,
 		part: 'params' | 'mask',
 		effect: ShownEffect,
-		by: Field | string
+		by: Field | string,
+		called?: string
 	) {
 		const next = looks.setEffect(look, layer.key, part, effect);
 		if (typeof by === 'string') {
@@ -201,21 +215,21 @@
 		}
 		const isNumber = typeof effect.config?.[by.key] === 'number';
 		history.change(next, {
-			what: m.editor_layout_change_setting({ setting: by.label, layer: names.get(layer.key)! }),
+			what: called ?? nameOf(layer, part, by),
 			group: isNumber ? `${layer.key}.${part}.effect.${by.key}` : undefined
 		});
 	}
 
 	/** A setting that a light shows too, as if it were changed at its layer. */
-	function turn({ layer, place, field }: Setting, value: Param) {
+	function turn({ layer, place, field, label }: Setting, value: Param) {
 		const { part } = place;
 		const shows = part === 'params' ? layer.effect : layer.mask?.effect;
 		if (part === 'layer' || place.setting === undefined || !shows) {
-			set(layer, part, field, value);
+			set(layer, part, field, value, label);
 			return;
 		}
 		const config = { ...shows.config, [place.setting]: value };
-		setEffect(layer, part, { ...shows, config }, field);
+		setEffect(layer, part, { ...shows, config }, field, label);
 	}
 
 	function stop(layer: Layer, part: Part, field: Field) {

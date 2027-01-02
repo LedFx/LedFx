@@ -47,6 +47,8 @@ export interface Setting {
 	layer: Layer;
 	place: Place;
 	field: Field;
+	/** What a light calls it, if that is not its own name. */
+	label?: string;
 }
 
 export interface NodeTypes {
@@ -90,9 +92,15 @@ export function settingsOf(
 export const MOST_DIALS = 24;
 const LONGEST_LABEL = 64;
 
-/** A setting's name with that of its layer, which is cut in the middle when it is too long: a number is at its end. */
-export function labelWithLayer(setting: string, layer: string): string {
-	const label = (name: string) => m.stack_label_with_layer({ setting, layer: name });
+/**
+ * A setting's name after that of its layer, which is cut in the middle when it is too long: a number is
+ * at its end.
+ */
+export function labelWithLayer(setting: string, layer: string, isOfMask = false): string {
+	const label = (name: string) =>
+		isOfMask
+			? m.stack_label_with_mask({ setting, layer: name })
+			: m.stack_label_with_layer({ setting, layer: name });
 	const letters = [...layer];
 	const room = LONGEST_LABEL - label('').length;
 	if (letters.length <= room) return label(layer);

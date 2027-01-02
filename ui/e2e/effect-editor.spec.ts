@@ -103,7 +103,7 @@ test('change the layers of an effect while its light shows it, and save that', a
 	// Undo takes back one thing at a time, and says which.
 	await expect(undo(page)).toHaveAccessibleName(
 		m.editor_layout_undo_what({
-			what: m.editor_layout_change_setting({
+			what: m.stack_label_with_layer({
 				setting: ledfxTexts.schemas_rate_title,
 				layer: SPARKS
 			})
@@ -950,6 +950,8 @@ test('a light sets what an effect in a layer shows', async ({ page, request }) =
 	await expect(alone).toHaveValue('40');
 	await alone.fill('50');
 	await alone.press('Tab');
+	const what = m.stack_label_with_layer({ setting: BRIGHTNESS, layer: SMOKE });
+	await expect(undo(page)).toHaveAccessibleName(m.editor_layout_undo_what({ what }));
 
 	await page.getByRole('button', { name: m.draft_bar_show({ light: 'Shelf strip' }) }).click();
 	await expect(page.getByText(m.draft_bar_on({ light: 'Shelf strip' }))).toBeVisible();
