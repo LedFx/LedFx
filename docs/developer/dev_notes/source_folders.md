@@ -1,6 +1,6 @@
 # A plan for LedFx's source folders
 
-This is the plan for [#3870](https://github.com/LedFx/LedFx/issues/3870). Nothing has moved yet. The numbers are from main at `9f9d41515`, 1 January 2027.
+This is the plan for [#3870](https://github.com/LedFx/LedFx/issues/3870). It is agreed, and nothing has moved yet. The numbers are from main at `9f9d41515`, 1 January 2027. #4010 came into main after that, and its two files for `ledfx/network/` are added by hand.
 
 ## In short
 
@@ -170,8 +170,9 @@ ledfx/licenses/ (20)
     python.txt scalar.txt velopack.txt zstandard.txt
 ledfx/logs/ (5)
     +client_log +console_log +log_formatter +log_queue +log_records
-ledfx/network/ (5)
-    +connecting +listening +name_lookup +shared_udp_socket +udp_reading
+ledfx/network/ (7)
+    +connecting +listening +name_lookup +osc_connections +osc_messages +shared_udp_socket
+    +udp_reading
 ledfx/nowplaying/ (7)
     cover_downloads local_players models normalise same_song service sources
 ledfx/nowplaying/album_art/ (3)
@@ -318,8 +319,8 @@ Neither moves a file.
 
 | | Pull request | Why now |
 |---|---|---|
-| A | `test: keep new files out of ledfx/ itself`. A list of today's files there. Only `registry.py` and `environment.py` may still join it | Otherwise the folder goes on growing. The open #4010 adds `osc_connections.py` and `osc_messages.py` to it. They belong in `network/`. If A is first, #4010 makes that folder and puts them there. If #4010 is first, they are on the list, and move with 1 |
-| B | `refactor: find LedFx's own folder in one way`. `installation.py` and `web_page.py` ask for the folder of the package, not for their own. `check_update.py` takes `update_source.json` from where the installed app has it. The example of a logger in API v2's document becomes `ledfx.core`, and two descriptions in `configuration/models.py` no longer name a module. `ui/api/schemas.json` is made again | These are the places where a move would change what LedFx does or what its API says |
+| A, #4036 | `test: keep new files out of ledfx/ itself`. A list of today's files there. Only `registry.py` and `environment.py` may still join it | Otherwise the folder goes on growing. `osc_connections.py` and `osc_messages.py` came in with #4010. They are on the list, and move with 1 |
+| B, #4037 | `refactor: find LedFx's own folder in one way`. `installation.py` and `web_page.py` ask for the folder of the package, not for their own. `check_update.py` takes `update_source.json` from where the installed app has it. The example of a logger in API v2's document becomes `ledfx.core`, and two descriptions in `configuration/models.py` no longer name a module. `ui/api/schemas.json` is made again | These are the places where a move would change what LedFx does or what its API says |
 
 B changes one example in the document for API v2, and two descriptions in the schemas. Nothing else in the plan changes what the API says.
 
@@ -329,7 +330,7 @@ Each is made by the script. "Touches" counts all files of the pull request, most
 
 | | Topic | Files that move | Touches | Risk | What to look at |
 |---|---|---|---|---|---|
-| 1 | `network`, with the script itself in `tools/` | 5 | 28 | low | |
+| 1 | `network`, with the script itself in `tools/` | 7 | 28, and those of #4010 | low | |
 | 2 | `wled` | 3 | 16 | low | |
 | 3 | `hubs`, and four helpers to `devices` | 7 | 40 | low | |
 | 4 | `server` | 4 | 31 | medium | The web page is found. Two path filters in `ci.yml` |
@@ -356,7 +357,7 @@ So it isn't the first one. Before it goes in, two things have to work:
 
 ### After the moves: the rule, then the splits
 
-**C** is `test: say which folder may use which`, the new test from [part 7](#7-what-keeps-it-tidy). It comes right after the 12 moves. Until 16 is in, it doesn't look at imports from and to `utils.py` and `utilities/`. Otherwise it would need a list of about 40 exceptions for a few weeks.
+**C** is `test: say which folder may use which`, the rest of the test from [part 7](#7-what-keeps-it-tidy). It comes right after the 12 moves. Until 16 is in, it doesn't look at imports from and to `utils.py` and `utilities/`. Otherwise it would need a list of about 40 exceptions for a few weeks.
 
 | | What | Risk | Proof beside the tests |
 |---|---|---|---|
@@ -397,7 +398,7 @@ I merged each open pull request into each of the 12 moves.
 | #3754, frame layers | `drawing`. **git merges it without a word, and then LedFx can't start:** the new file `frame_layers.py` still imports `ledfx.virtuals` in the old way |
 | #3755, the short way | `scenes`, in one test. It already conflicts with main today |
 | #3868, color order for DDP | `drawing`, in one line of `devices/udp.py` |
-| #4010, OSC | One or two files each with `logs`, `audio`, `scenes`, `presets`, `network` and `drawing` |
+| #4010, OSC | It is in main now. It had one or two files each with `logs`, `audio`, `scenes`, `presets`, `network` and `drawing` |
 | #3836, pad sets | An issue, no branch yet. It renames `venues.py`, so it goes before `scenes` |
 | #3835, areas | An issue, no branch yet. See above |
 
@@ -423,7 +424,7 @@ I took the newest 40 fixes that touch LedFx's code and really went from main to 
 
 `copy.yml` can't run the script: it has a token that can write, and must run nothing but git. So after the moves, somebody copies such a fix by hand, with one command more. That is fine for the few fixes of a 3.0.x, and too much for now: 95 commits went there in the last five days.
 
-**What could go in before 3.0.0:** A and B. Of the moves, `network`, `wled` and `hubs` would have stopped none of the 40 fixes. They could go in, but they help nobody before the release, so I'd wait. The other nine must wait: each alone would have stopped or broken at least one, `drawing` six, `scenes` five and `logs` four.
+**What could go in before 3.0.0:** A and B. Of the moves, `network`, `wled` and `hubs` would have stopped none of the 40 fixes. They could go in, but they help nobody before the release, so they wait too. The other nine must wait: each alone would have stopped or broken at least one, `drawing` six, `scenes` five and `logs` four.
 
 **The splits wait longer.** git follows a file, not a part of one. After a split, a fix to the part that left is copied by hand in any case. So they start when 3.0.x has become quiet.
 
@@ -475,10 +476,10 @@ LedFx gets no new dependency.
 
 ## 7. What keeps it tidy
 
-**One new test, `tests/test_folder_boundary.py`,** on the base that the other boundary tests share. It has the table of rows from part 1, and checks:
+**`tests/test_folder_boundary.py`** comes with pull request A, on the base that the other boundary tests share. C adds the table of rows from part 1 to it. Then it checks:
 
 - an import at the start goes to the same row or a lower one. The 7 exceptions are a list that may only get shorter, and so are the 2 inside functions. An import under `TYPE_CHECKING` is free: it doesn't run
-- a new file isn't put directly into `ledfx/`. That list takes the place of the one from pull request A
+- a new file isn't put directly into `ledfx/`. It does this from the start
 - a new folder's `__init__.py` has no code
 - nothing in LedFx imports the stand-in, which itself may import from every row
 
@@ -493,11 +494,13 @@ LedFx gets no new dependency.
 
 **The path filters in `ci.yml`** decide which tests a pull request gets. A wrong one doesn't fail: the tests for Home Assistant just don't run. `tests/test_release_workflows.py` already checks some of these paths. It gets two more checks: each path in a filter exists, and the files that count today still count under their new names. From move 9 on, the filters name the folders `presets/`, `scenes/`, `virtuals/` and `audio/` and not their files, so that a split can't fall out of them.
 
-## 8. Questions for the owner
+## 8. What was decided
 
-1. **When do the moves start?** I recommend after 3.0.0, and only A and B now. Otherwise the copies to `release/3.0` get harder in its busiest days.
-2. **Does `ledfx/utils.py` stay for one more version, as a stand-in for effects and devices that people wrote themselves?** I recommend yes, in 3.1 only, with a warning in the log.
-3. **Are the 13 folders and their names right,** above all `virtuals` (and not `lights`), and the small ones `hubs`, `server` and `wled`? I recommend them as they are. Changing a name costs one line now, and another round of moves later.
+These were the questions of this plan. They were answered on 1 January 2027.
+
+1. **When do the moves start?** After 3.0.0. Only A and B go in before it.
+2. **Does `ledfx/utils.py` stay as a stand-in for effects and devices that people wrote themselves?** Yes, in 3.1 only, with a warning in the log.
+3. **Which folders?** The 13 of this plan, with their names.
 
 ## What was tried, and what wasn't
 
