@@ -27,8 +27,8 @@ under **Settings**, **Advanced**, to the broadcast address of that network.
 
 The Mirror has a front ring that faces the room and a back ring that faces the wall, each with 25 zones. LedFx
 creates a light for the whole Mirror, front first, and one for each ring, with **Front** or **Back** in its name, so
-each ring can have its own effect. The same effect runs in the same direction on both rings. To turn
-one around, switch on **Turn around** in its effect's settings.
+each ring can have its own effect. The same effect runs in the same direction on both rings. To
+have one run the other way, switch on **Reverse** in its effect's settings.
 
 ### Several LIFX Tiles
 

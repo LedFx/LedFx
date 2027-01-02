@@ -1116,7 +1116,7 @@
 	"schemas_flip_help": "The effect starts at the other end of the light.",
 	"schemas_flip_horizontal_help": "Swaps left and right.",
 	"schemas_flip_horizontal_title": "Flip horizontal",
-	"schemas_flip_title": "Turn around",
+	"schemas_flip_title": "Reverse",
 	"schemas_flip_vertical_help": "Swaps top and bottom.",
 	"schemas_flip_vertical_title": "Flip vertical",
 	"schemas_floor_help": "A note weaker than this only glows faintly. The light is dark when all notes together are weaker.",

@@ -387,7 +387,7 @@ class Effect(BaseRegistry):
         flip: Annotated[
             bool,
             InForms(
-                title="Turn around",
+                title="Reverse",
                 help="The effect starts at the other end of the light.",
             ),
         ] = Field(False, description="Flip the effect")
