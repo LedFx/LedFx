@@ -14923,7 +14923,7 @@ export interface components {
          * @description POST /effect-drafts.
          */
         EffectDraftCreate: {
-            /** @description For a new effect that takes the place of this one: on that light, the draft and the effect that it is saved as have the settings that every effect has (brightness, flip, mirror, blur and the background) as this one has them there now, or had them last. On another light they have their defaults */
+            /** @description For a new effect that takes the place of this one: on that light, the draft and the effect that it is saved as have the settings that every effect has (brightness, flip, mirror, blur and the background) as this one has them there now, or had them last, wherever the draft is when it is saved. On another light they have their defaults */
             as_on_light?: components["schemas"]["EffectOnLight"] | null;
             /** Definition */
             definition: components["schemas"]["EffectDescription-Input"];

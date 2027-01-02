@@ -2531,6 +2531,51 @@ async def test_the_settings_of_a_light_stay_with_that_light(core: MagicMock) -> 
     assert _next_color(bird) == dimmed
 
 
+@pytest.mark.parametrize("shown_on", [None, MATRIX])
+async def test_a_light_remembers_them_for_an_effect_that_is_saved_elsewhere(
+    core: MagicMock, shown_on: VirtualId | None
+) -> None:
+    core.virtuals.set_effect(BIRD, "rainbow", cfg({"brightness": 0.5}))
+    bird = _light(core)
+    like = EffectOnLight(BIRD, "rainbow")
+    draft = await core.drafts.create(
+        _solid("#ff0000"), duration_s=60, virtual_id=BIRD, as_on_light=like
+    )
+    await core.drafts.change(draft.id, virtual_id=shown_on)
+    saved = core.drafts.save(draft.id, name="Red").entry.id
+    assert core.virtuals.running_effect(BIRD)[0] == "rainbow"  # it goes on
+    core.virtuals.set_effect(BIRD, saved, None)
+    assert _next_color(bird) == [127.5, 0.0, 0.0]
+
+
+@pytest.mark.parametrize("is_deleted", [True, False])
+async def test_a_color_of_the_light_that_changes_in_the_palette(
+    core: MagicMock, is_deleted: bool
+) -> None:
+    color = core.palette.colors.create("Mine", "#00ff00")
+    background = cfg({"background_color": color.id})
+    core.virtuals.set_effect(BIRD, "rainbow", background)
+    core.virtuals.set_effect(BIRD, "energy", cfg({}))
+    like = EffectOnLight(BIRD, "rainbow")
+    draft = await core.drafts.create(
+        _solid("#000000"), duration_s=60, virtual_id=BIRD, as_on_light=like
+    )
+    bird = _light(core)
+    green, blue = [0.0, 255.0, 0.0], [0.0, 0.0, 255.0]
+    assert _next_color(bird) == green
+    if is_deleted:
+        core.palette.colors.delete(color.id)
+    else:
+        core.palette.colors.update(color.id, value="#0000ff")
+    now = green if is_deleted else blue
+    assert _next_color(bird) == now
+    await core.drafts.change(draft.id, virtual_id=MATRIX)
+    await core.drafts.change(draft.id, virtual_id=BIRD)
+    assert _next_color(bird) == now
+    core.drafts.save(draft.id, name="Mine")
+    assert _next_color(bird) == now
+
+
 async def test_a_light_that_is_gone_has_no_settings_to_take(core: MagicMock) -> None:
     draft = await core.drafts.create(
         _solid("#ff0000"),

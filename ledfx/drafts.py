@@ -598,19 +598,19 @@ class Drafts:
                 Message("effect_name_missing", "An effect needs a name"),
                 loc=("body", "name"),
             )
+        if effect_id is None and draft.as_on_light is not None:
+            # Also if it isn't there now: somebody may run it there later.
+            self._ledfx.virtuals.remember_settings(
+                draft.as_on_light[0], change.entry.id, draft.as_on_light[1]
+            )
         if draft.virtual_id is not None:
-            settings = None  # a saved one keeps those that it has there
-            if effect_id is None:
-                settings = self._ledfx.effects.validate_config(
-                    change.entry.id, draft.settings_on(draft.virtual_id)
-                )
             # Not among the drafts meanwhile: nobody is to hear that it lost its light.
             del self._drafts[draft.id]
             try:
                 self._ledfx.virtuals.set_effect(
                     draft.virtual_id,
                     change.entry.id,
-                    settings,
+                    None,
                     goes_on_from=draft.effect,
                 )
             except Exception:
@@ -626,6 +626,8 @@ class Drafts:
         """A color or gradient changed: the drafts with it draw its new value."""
         assert_loop_thread(self._ledfx.loop)
         for draft in self._drafts.values():
+            if draft.effect.uses_palette_entry(palette_id):
+                draft.effect.update_config({}, is_told=False)
             if palette_id in palette_ids(draft.description):
                 version = version_of(draft.description, self._ledfx.palette)
                 before = draft.effect.status
@@ -646,11 +648,21 @@ class Drafts:
                     sent.description, palette_id, value, settings_of
                 )
         for draft in self._drafts.values():
+            self._replace_in_settings(draft, palette_id, value)
             if has_palette_id(draft.description, palette_id):
                 draft.description = with_palette_id_replaced(
                     draft.description, palette_id, value, settings_of
                 )
                 self._changed(draft)
+
+    def _replace_in_settings(self, draft: Draft, palette_id: str, value: str) -> None:
+        if draft.as_on_light is None:
+            return
+        virtual_id, settings = draft.as_on_light
+        kept = {name: value for name, now in settings.items() if now == palette_id}
+        draft.as_on_light = virtual_id, {**settings, **kept}
+        if draft.effect.uses_palette_entry(palette_id):
+            draft.effect.update_config(kept, is_told=False)
 
     @contextmanager
     def _checking(self, description: Description) -> Generator[_Sent, None, None]:
