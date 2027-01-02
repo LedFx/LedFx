@@ -8126,6 +8126,11 @@ export interface components {
             param: string;
             /** Part */
             part?: ("from" | "to") | null;
+            /**
+             * Setting
+             * @description Of a node that shows an effect of LedFx, whose param is effect: which setting of that effect
+             */
+            setting?: string | null;
         };
         /** Discriminator */
         Discriminator: {
@@ -8246,7 +8251,7 @@ export interface components {
              */
             fit?: "stretch" | "tile";
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -8306,7 +8311,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -8377,7 +8382,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -8475,7 +8480,7 @@ export interface components {
              */
             ease_method?: "ease_in_out" | "ease_in" | "ease_out" | "linear";
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -8568,7 +8573,7 @@ export interface components {
              */
             fix_hues?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -8662,7 +8667,7 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -8779,7 +8784,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -8838,7 +8843,7 @@ export interface components {
              */
             fix_hues?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -8919,7 +8924,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -8985,7 +8990,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -9098,7 +9103,7 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -9177,7 +9182,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -9256,7 +9261,7 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -9383,7 +9388,7 @@ export interface components {
              */
             fix_hues?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -9490,7 +9495,7 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -9611,7 +9616,7 @@ export interface components {
              */
             drop_hit_s?: number;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -9688,7 +9693,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -9748,7 +9753,7 @@ export interface components {
              */
             fix_hues?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -9830,7 +9835,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -9927,7 +9932,7 @@ export interface components {
              */
             filtered?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -10071,7 +10076,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -10153,7 +10158,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -10250,7 +10255,7 @@ export interface components {
              */
             fix_hues?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -10342,7 +10347,7 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -10450,7 +10455,7 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -10535,7 +10540,7 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -10637,7 +10642,7 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -10722,7 +10727,7 @@ export interface components {
              */
             fix_hues?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -10803,7 +10808,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -10913,7 +10918,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -10998,7 +11003,7 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -11129,7 +11134,7 @@ export interface components {
              */
             fake_beat?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -11259,7 +11264,7 @@ export interface components {
              */
             fix_hues?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -11335,7 +11340,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -11412,7 +11417,7 @@ export interface components {
              */
             fix_hues?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -11493,7 +11498,7 @@ export interface components {
              */
             fix_hues?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -11579,7 +11584,7 @@ export interface components {
              */
             fix_hues?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -11701,7 +11706,7 @@ export interface components {
              */
             flash_color?: string;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -11771,7 +11776,7 @@ export interface components {
              */
             ease_method?: "ease_in_out" | "ease_in" | "ease_out" | "linear";
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -11854,7 +11859,7 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -11996,7 +12001,7 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -12178,7 +12183,7 @@ export interface components {
              */
             fade_rate?: number;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -12259,7 +12264,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -12345,7 +12350,7 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -12463,7 +12468,7 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -12585,7 +12590,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -12678,7 +12683,7 @@ export interface components {
              */
             edges?: number;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -12788,7 +12793,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -12877,7 +12882,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -12931,7 +12936,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -13022,7 +13027,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -13131,7 +13136,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -13260,7 +13265,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -13415,7 +13420,7 @@ export interface components {
              */
             filter?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -13530,7 +13535,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -13607,7 +13612,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -13667,7 +13672,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -13743,7 +13748,7 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -13870,7 +13875,7 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -13972,7 +13977,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -14038,7 +14043,7 @@ export interface components {
              */
             fade_time?: number;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -14134,7 +14139,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -14238,7 +14243,7 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -14414,7 +14419,7 @@ export interface components {
              */
             fix_hues?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -14525,7 +14530,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -14594,7 +14599,7 @@ export interface components {
              */
             fix_hues?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -14716,7 +14721,7 @@ export interface components {
              */
             fade_out?: number;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
@@ -14807,7 +14812,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Turn around
+             * Reverse
              * @description The effect starts at the other end of the light.
              */
             flip?: boolean;

@@ -42,8 +42,11 @@
 	);
 
 	let root = $state<HTMLElement>();
+	/** How often the two took each other's place. */
+	let turns = 0;
 	/** What had the focus goes when one of the two takes the place of the other. */
 	async function turnTo(chooses: boolean) {
+		turns += 1;
 		from = shown;
 		choosing = chooses;
 		await tick();
@@ -54,8 +57,10 @@
 		from = shown;
 		choosing = true;
 		if (type !== shown?.type) onchange({ type, config: {} }, ledfx.effectName(type));
+		const turnsBefore = turns;
 		await ledfx.presetsOf(type).prepare();
-		if (shown?.type === type) await turnTo(false); // or another one was chosen meanwhile
+		// Or another one was chosen meanwhile, or somebody went back and maybe opened the list again.
+		if (shown?.type === type && turns === turnsBefore) await turnTo(false);
 	}
 </script>
 

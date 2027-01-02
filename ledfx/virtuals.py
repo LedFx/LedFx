@@ -6314,8 +6314,12 @@ def _settings_for_each(
         mine = {key: value for key, value in left.items() if key in fields_shown}
         if part is None:
             left = {key: value for key, value in left.items() if key not in mine}
-        picked = getattr(one.config, "gradient_source", "auto") != "auto"
-        if mine and not (automatic and picked):
+        mine = {
+            key: value
+            for key, value in mine.items()
+            if one.joins_change_of_all(key, automatic=automatic)
+        }
+        if mine:
             for_each[part] = mine
     return for_each
 
@@ -6344,7 +6348,8 @@ def _apply_to_running_effects(
             that has them (``VirtualManager._change_settings``).
         target_ids: when not ``None``, only update virtuals whose ``.id``
             is in this set.
-        automatic: skip effects whose ``gradient_source`` isn't "auto".
+        automatic: skip effects whose ``gradient_source`` isn't "auto", also in a
+            layer.
 
     Returns:
         The ``ApplyConfigResult`` counts: skipped effects have none of the

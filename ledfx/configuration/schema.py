@@ -272,13 +272,19 @@ def export_schema(
     return _exported(_generated_schema(model), api)
 
 
-def export_changing_schema(model: type[BaseModel]) -> JsonSchemaValue:
+def export_changing_schema(
+    model: type[BaseModel], own_names: Mapping[str, str]
+) -> JsonSchemaValue:
     """export_schema for v2, of a model that is not there for good (a saved
     effect's): nothing is kept, or every change of the effect would stay in
     memory. Its settings have the names that a client gave them, so none is left
-    out for being v1's."""
-    schema = _with_conditions(_with_v2_keywords(TypeAdapter(model).json_schema()))
-    return _without(_NOT_IN_V2, schema)
+    out for being v1's. own_names: what a setting is called where it comes from, which
+    its words may be made of."""
+    schema = TypeAdapter(model).json_schema()
+    settings = schema["properties"]
+    for name, own_name in own_names.items():
+        settings[name] = _in_words(own_name, settings[name])
+    return _without(_NOT_IN_V2, _with_conditions(_with_v2_keywords(schema)))
 
 
 def _exported(schema: object, api: Literal["v1", "v2"]) -> JsonSchemaValue:

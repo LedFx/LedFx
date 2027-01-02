@@ -286,6 +286,9 @@ Effects, and how people build their own:
   `image` or the `mask` of a layer. As a mask, its brightness counts. Each effect with
   `usable_as_layer` in `GET /schemas/effect` can be one. That leaves out the Blender,
   Radial and the effects that people made. Settings that are left out have their defaults.
+  A dial of one of its settings names it in `setting`: `{"id": "bright", "node": "a",
+  "param": "effect", "setting": "brightness"}`. One in `hidden` of `GET /schemas/effect`
+  can't be a dial (422).
 - **A change shows at once** on every light and in every scene that uses it, and
   what moves goes on moving. A dial that nobody turned takes its new default.
 - **A dial's id holds its value.** Under another label the value stays. If a dial

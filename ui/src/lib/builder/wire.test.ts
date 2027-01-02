@@ -10,6 +10,8 @@ import {
 	setEffect,
 	setMask,
 	setParam,
+	hasDial,
+	withDials,
 	type Look
 } from './look';
 import { errorsOf, fromDefinition, toDefinition, type Definition } from './wire';
@@ -300,6 +302,8 @@ test('an effect of LedFx in a layer and its mask stays as it was sent', () => {
 		none.nodes[0]!.params = params as never;
 		expect(toDefinition(opened(none))).toEqual(none);
 	}
+	const open = { ...whole(), dials: [{ id: 'd', node: 'a', param: 'effect', setting: 'blur' }] };
+	expect(toDefinition(opened(open))).toEqual(open);
 	const odd = whole();
 	odd.nodes[0]!.params = { effect: { type: 7 } } as never;
 	expect(fromDefinition(odd)).toBeUndefined();
@@ -338,4 +342,15 @@ test('a refused setting of an effect is found at its layer', () => {
 		{ message: 'no', place: { key: 'a', part: 'mask', name: 'effect', setting: 'blur' } },
 		{ message: 'gone', place: { key: 'a', part: 'params', name: 'effect' } }
 	]);
+});
+
+test('null for what a dial leaves out is the same as leaving it out', () => {
+	// As a program sends it that writes every field.
+	const dial = { ...theirs().dials![0]!, setting: null, part: null };
+	const document = { ...theirs(), dials: [dial] };
+	const look = opened(document as never);
+	expect(hasDial(look, { key: 'wave', part: 'params', name: 'width' })).toBe(true);
+	const turned = withDials(look, { width: 0.7 });
+	expect(turned.layers.find(({ key }) => key === 'wave')!.params.width).toBe(0.7);
+	expect(toDefinition(look)).toEqual(document);
 });

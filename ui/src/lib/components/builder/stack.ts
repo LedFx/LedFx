@@ -47,6 +47,8 @@ export interface Setting {
 	layer: Layer;
 	place: Place;
 	field: Field;
+	/** What a light calls it, if that is not its own name. */
+	label?: string;
 }
 
 export interface NodeTypes {
@@ -55,30 +57,50 @@ export interface NodeTypes {
 	mixing: NodeType;
 }
 
-export function settingsOf(layer: Layer, { types, masks, mixing }: NodeTypes): Setting[] {
+/** fieldsOf: the settings of an effect of LedFx, by its type. */
+export function settingsOf(
+	layer: Layer,
+	{ types, masks, mixing }: NodeTypes,
+	fieldsOf: (effect: string) => Field[]
+): Setting[] {
+	const { key } = layer;
 	const schemas: Record<Place['part'], unknown> = {
 		params: types.find(({ id }) => id === layer.type)?.schema,
 		layer: mixing.schema,
 		mask: masks.find(({ id }) => id === layer.mask?.type)?.schema
 	};
-	return Object.entries(schemas).flatMap(([part, schema]) =>
-		// The settings of a whole effect can't be shown on a light yet.
-		(schema ? parseFields(schema, { hidden: [EFFECT] }) : []).map((field) => ({
-			id: `${layer.key}.${part}.${field.key}`,
+	return Object.entries(schemas).flatMap(([part, schema]) => {
+		const own = (schema ? parseFields(schema, { hidden: [EFFECT] }) : []).map((field) => ({
+			id: `${key}.${part}.${field.key}`,
 			layer,
-			place: { key: layer.key, part, name: field.key } as Place,
+			place: { key, part, name: field.key } as Place,
 			field
-		}))
-	);
+		}));
+		const shows =
+			part === 'params' ? layer.effect : part === 'mask' ? layer.mask?.effect : undefined;
+		const ofEffect = (shows ? fieldsOf(shows.type) : []).map((field) => ({
+			id: `${key}.${part}.${EFFECT}.${field.key}`,
+			layer,
+			place: { key, part, name: EFFECT, setting: field.key } as Place,
+			field
+		}));
+		return [...own, ...ofEffect];
+	});
 }
 
 /** LedFx's limits. */
 export const MOST_DIALS = 24;
 const LONGEST_LABEL = 64;
 
-/** A setting's name with that of its layer, which is cut in the middle when it is too long: a number is at its end. */
-export function labelWithLayer(setting: string, layer: string): string {
-	const label = (name: string) => m.stack_label_with_layer({ setting, layer: name });
+/**
+ * A setting's name after that of its layer, which is cut in the middle when it is too long: a number is
+ * at its end.
+ */
+export function labelWithLayer(setting: string, layer: string, isOfMask = false): string {
+	const label = (name: string) =>
+		isOfMask
+			? m.stack_label_with_mask({ setting, layer: name })
+			: m.stack_label_with_layer({ setting, layer: name });
 	const letters = [...layer];
 	const room = LONGEST_LABEL - label('').length;
 	if (letters.length <= room) return label(layer);
@@ -117,7 +139,14 @@ export const mixOf = ({ mode, opacity, invertMask, maskCutoff, hidden }: Layer) 
 });
 
 /** A setting as the look has it. undefined: left to LedFx. */
-export function valueAt(layer: Layer, part: Place['part'], name: string): Param | undefined {
+export function valueAt(
+	layer: Layer,
+	part: Place['part'],
+	name: string,
+	setting?: string
+): Param | undefined {
 	if (part === 'layer') return mixOf(layer)[name as keyof ReturnType<typeof mixOf>];
-	return (part === 'mask' ? layer.mask?.params : layer.params)?.[name];
+	const shows = part === 'mask' ? layer.mask : layer;
+	if (setting !== undefined) return shows?.effect?.config?.[setting] as Param | undefined;
+	return shows?.params[name];
 }

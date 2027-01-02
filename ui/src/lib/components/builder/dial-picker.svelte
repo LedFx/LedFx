@@ -24,7 +24,7 @@
 
 	const hasFormula = ({ layer, place, field }: Setting) => {
 		const value = valueAt(layer, place.part, field.key);
-		return value !== undefined && looks.isFormula(value);
+		return place.name === field.key && value !== undefined && looks.isFormula(value);
 	};
 	/**
 	 * A layer's switch and the side of its mask are in the list of layers, unless the effect opens
@@ -45,6 +45,7 @@
 			}))
 	);
 
+	const OF_EVERY_EFFECT = ['brightness', 'flip', 'mirror'];
 	let picked = $state<Record<string, boolean>>({});
 	const isIn = ({ id, place }: Setting) => picked[id] ?? looks.hasDial(look, place);
 
@@ -58,9 +59,12 @@
 		now = chosen.reduce((l, { place }) => looks.openDial(l, place, saved), now);
 		const shown = chosen.map(({ place, name }) => looks.labelOfDial(now, place) ?? name);
 		for (const { place, field, layer, name } of chosen) {
-			// Two of one name can't be told apart on a light.
-			const isShared = shown.filter((each) => each === name).length > 1;
-			const label = isShared ? labelWithLayer(name, names.get(layer.key)!) : name;
+			// Two of one name can't be told apart on a light, where the effect itself has some too.
+			const isShared =
+				OF_EVERY_EFFECT.includes(field.key) || shown.filter((each) => each === name).length > 1;
+			const label = isShared
+				? labelWithLayer(field.label, names.get(layer.key)!, place.part === 'mask')
+				: name;
 			if (label !== field.label) now = looks.labelDial(now, place, label);
 		}
 		const gradients = chosen.filter(({ field }) => field.kind === 'gradient');

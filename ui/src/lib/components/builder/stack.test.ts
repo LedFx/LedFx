@@ -70,6 +70,9 @@ test('a label with a layer’s name fits in what LedFx takes, and tells two laye
 	expect(labelWithLayer('Colors', 'Sea')).toBe(
 		m.stack_label_with_layer({ setting: 'Colors', layer: 'Sea' })
 	);
+	expect(labelWithLayer('Colors', 'Sea', true)).toBe(
+		m.stack_label_with_mask({ setting: 'Colors', layer: 'Sea' })
+	);
 	const long = 'A very long name that somebody gave to a layer of an effect'.padEnd(64, '.');
 	const [first, second] = [labelWithLayer('Colors', long), labelWithLayer('Colors', `${long} 2`)];
 	expect(first).toHaveLength(64);

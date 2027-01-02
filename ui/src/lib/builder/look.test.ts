@@ -12,9 +12,11 @@ import {
 	newLayer,
 	newMask,
 	openDial,
+	placeOfDial,
 	remove,
 	renameLayer,
 	restore,
+	setEffect,
 	setFormula,
 	setHidden,
 	setInvertMask,
@@ -270,6 +272,41 @@ test('of one that follows the value at loud is opened, and both ends are closed'
 	expect(closeDial(ends, width).dials).toEqual([]);
 });
 
+test('a setting inside an effect is opened by its own name, and goes with that effect', () => {
+	const smoke = { type: 'smoke2d', config: { blur: 2 } };
+	const fade = { ...newMask('effect'), effect: { type: 'plasma2d' } };
+	const layer = { ...newLayer('effect'), effect: smoke, mask: fade };
+	const shows: Look = { name: 'Fog', layers: [layer], dials: [] };
+	const at = (part: 'params' | 'mask', setting: string) => {
+		return { key: layer.key, part, name: 'effect', setting } as const;
+	};
+	const blur = at('params', 'blur');
+	const twist = at('mask', 'twist');
+	const opened = openDial(openDial(shows, blur), twist);
+	expect(opened.dials).toMatchObject([
+		{ node: layer.key, param: 'effect', setting: 'blur' },
+		{ node: fade.key, param: 'effect', setting: 'twist' }
+	]);
+	expect(opened.dials.map((dial) => placeOfDial(opened, dial))).toEqual([blur, twist]);
+	expect(hasDial(opened, at('params', 'twist'))).toBe(false);
+
+	// What a light has, also for one that the effect leaves at its default.
+	const [first, second] = opened.dials;
+	const turned = withDials(opened, { [first!.id]: 5, [second!.id]: 0.3 });
+	expect(turned.layers[0]!.effect).toEqual({ type: 'smoke2d', config: { blur: 5 } });
+	expect(turned.layers[0]!.mask!.effect).toEqual({ type: 'plasma2d', config: { twist: 0.3 } });
+
+	const preset = { type: 'smoke2d', config: {} };
+	expect(setEffect(opened, layer.key, 'params', preset).dials).toBe(opened.dials);
+	const other = setEffect(opened, layer.key, 'params', { type: 'noise2d' });
+	expect(other.dials).toEqual([second]);
+	// Back as it was for that effect only: lights keep their values by its id.
+	expect(openDial(other, blur, opened).dials).not.toContainEqual(first);
+	const back = setEffect(other, layer.key, 'params', smoke);
+	expect(openDial(back, blur, opened).dials).toContainEqual(first);
+	expect(closeDial(opened, blur).dials).toEqual([second]);
+});
+
 test('one that is opened again is the one that was saved', () => {
 	const saved = labelDial(openDial(look, width), width, 'Size');
 	const closed = closeDial(saved, width);
@@ -298,9 +335,19 @@ test('a gradient takes the colors of an album when no other does', () => {
 	expect(chooseMainGradient(both, [colors, others], both)).toBe(both);
 });
 
+test('the gradient of a mask never takes the colors of an album', () => {
+	const ofMask = { key: waves.key, part: 'mask', name: 'gradient' } as const;
+	const colors = { key: night.key, part: 'params', name: 'gradient' } as const;
+	const masked = openDial(setMask(look, waves.key, newMask('waves')), ofMask);
+	expect(chooseMainGradient(masked, [ofMask])).toBe(masked);
+	const both = openDial(masked, colors);
+	const ids = chooseMainGradient(both, [ofMask, colors]).dials.map(({ id }) => id);
+	expect(ids).toEqual([both.dials[0]!.id, 'gradient']);
+});
+
 test('a dial gets a name only when it has none', () => {
-	const named = labelDial(openDial(look, width), width, 'Width of Waves');
-	expect(labelOfDial(named, width)).toBe('Width of Waves');
+	const named = labelDial(openDial(look, width), width, 'Waves: Width');
+	expect(labelOfDial(named, width)).toBe('Waves: Width');
 	expect(labelDial(named, width, 'Other')).toBe(named);
 	expect(labelOfDial(look, width)).toBeUndefined();
 });

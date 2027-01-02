@@ -27,7 +27,7 @@ from ledfx.effect_builder.program import Memory, NodeFailed, picture_srcs
 from ledfx.effect_builder.sources import SourceName
 from ledfx.effect_builder.version import Version, try_out
 from ledfx.effect_builder.whole_effects import Wall, WholeEffects
-from ledfx.effects import LONGEST_STEP_SECONDS, Effect
+from ledfx.effects import LONGEST_STEP_SECONDS, Effect, keeps_its_colors
 from ledfx.effects.audio import AudioAnalysisSource, AudioReactiveEffect
 from ledfx.effects.gradient import LOWS_VALID_SECONDS
 from ledfx.effects.melbank import FrequencyRange
@@ -155,7 +155,8 @@ class BuiltEffect(AudioReactiveEffect):
         # Whether another node may take the most time since a change.
         self._find_slowest_anew = False
         super().__init__(ledfx, config)
-        self._whole_effects.take(version.description.whole_effects, None)
+        # Not those of version: the settings of a saved effect may have put another there.
+        self._whole_effects.take(self._running.description.whole_effects, None)
 
     # ---- for whoever shows it on a light
 
@@ -184,6 +185,21 @@ class BuiltEffect(AudioReactiveEffect):
     def frequency_range_changed(self) -> None:
         super().frequency_range_changed()
         self._whole_effects.frequency_range_changed()
+
+    @override
+    def joins_change_of_all(self, setting: str, *, automatic: bool) -> bool:
+        """A dial of an effect in a layer does as that effect would by itself. One of a
+        mask doesn't, as in a Blender: nobody sees its colors."""
+        if not super().joins_change_of_all(setting, automatic=automatic):
+            return False
+        description = self._running.description
+        node = description.node_of_dial(setting)
+        if node is None:
+            return True
+        if node.id not in description.nodes_in_sight:
+            return False
+        keeps = node.effect is not None and keeps_its_colors(node.effect.settings)
+        return not (automatic and keeps)
 
     def set_init(self) -> None:
         """The light has other rows, or is turned another way. It calls this between

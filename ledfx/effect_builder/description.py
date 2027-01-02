@@ -7,7 +7,7 @@ it wrote.
 """
 
 import copy
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Annotated, Literal, Self, TypeVar
 
@@ -55,6 +55,8 @@ Model = TypeVar("Model", bound=BaseModel)
 # The settings of an effect of LedFx for a layer, checked, by its type and what was sent.
 # Raises Invalid for a type that can't be a layer, and ValidationError for a setting.
 SettingsOf = Callable[[str, Mapping[str, object]], PluginConfig]
+# The settings that forms don't offer of an effect of LedFx, by its type.
+HiddenOf = Callable[[str], Collection[str]]
 
 
 @dataclass(frozen=True)
@@ -112,6 +114,11 @@ class Dial(BaseModel):
     id: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")]
     node: NodeId
     param: Annotated[str, Field(max_length=64)]
+    setting: Annotated[str, Field(max_length=64)] | None = Field(
+        None,
+        description="Of a node that shows an effect of LedFx, whose param is "
+        "effect: which setting of that effect",
+    )
     # Of a setting that follows: which end of it.
     part: Literal["from", "to"] | None = None
     label: Annotated[str, Field(max_length=_MAX_NAME)] | None = None
@@ -134,6 +141,26 @@ class Description:
     def whole_effects(self) -> dict[str, WholeEffect]:
         """The effects of LedFx that it draws, by their nodes."""
         return {node.id: node.effect for node in self.drawn_nodes if node.effect}
+
+    @property
+    def nodes_in_sight(self) -> set[str]:
+        """Those whose colors somebody sees: not one that is only a mask."""
+        inputs = {node.id: node.inputs for node in self.drawn_nodes}
+        seen: set[str] = set()
+        todo = [self.output] if self.output is not None else list[str]()
+        while todo:
+            node_id = todo.pop()
+            if node_id not in seen:
+                seen.add(node_id)
+                todo += [
+                    used for name, used in inputs[node_id].items() if name != "mask"
+                ]
+        return seen
+
+    def node_of_dial(self, dial_id: str) -> Node | None:
+        """None: it has no such dial."""
+        nodes = {node.id: node for node in self.nodes}
+        return next((nodes[d.node] for d in self.dials if d.id == dial_id), None)
 
 
 class _Whole(BaseModel):
@@ -174,9 +201,11 @@ class _Reader:
         document: Document,
         settings_of: SettingsOf,
         context: Mapping[str, object] | None,
+        hidden_of: HiddenOf | None,
     ) -> None:
         self._document = document
         self._settings_of = settings_of
+        self._hidden_of = hidden_of
         self._context = context
         self._problems: list[Problem] = []
         # Every id in the document, also of a node with problems.
@@ -328,7 +357,7 @@ class _Reader:
     def _read_dials(self, values: Sequence[object]) -> tuple[Dial, ...]:
         dials: dict[str, Dial] = {}
         # The dial of each setting that has one.
-        opened: dict[tuple[str, str, str | None], str] = {}
+        opened: dict[tuple[str, str, str | None, str | None], str] = {}
         for index, value in enumerate(values):
             at: Loc = ("dials", index)
             dial = self._checked(Dial, value, at)
@@ -353,7 +382,7 @@ class _Reader:
                 self._note((*at, "id"), message)
             dials.setdefault(dial.id, dial)
             self._check_target(dial, at)
-            setting = (dial.node, dial.param, dial.part)
+            setting = (dial.node, dial.param, dial.setting, dial.part)
             if setting in opened:
                 message = Message(
                     "setting_has_a_dial",
@@ -379,8 +408,10 @@ class _Reader:
             )
             self._note((*at, "param"), message)
             return
+        if dial.setting is not None:
+            self._check_setting_of_effect(node, dial.setting, at)
         value: object = getattr(node.params, dial.param)
-        if isinstance(node.params, EffectParams):
+        if isinstance(node.params, EffectParams) and dial.setting is None:
             message = Message(
                 "whole_effect_not_a_dial", "The effect of a layer can't be a dial"
             )
@@ -401,6 +432,27 @@ class _Reader:
                 "Only a setting that follows the sound has from and to",
             )
             self._note((*at, "part"), message)
+
+    def _check_setting_of_effect(self, node: Node, setting: str, at: Loc) -> None:
+        if isinstance(node.params, EffectParams) and node.params.effect is not None:
+            if node.effect is None:  # it has problems of its own
+                return
+            if setting in type(node.effect.settings).model_fields:
+                if self._hidden_of and setting in self._hidden_of(node.effect.type):
+                    message = Message(
+                        "effect_setting_hidden",
+                        "The setting '{setting}' of this effect can't be a dial",
+                        setting=setting,
+                    )
+                    self._note((*at, "setting"), message)
+                return
+        message = Message(
+            "node_setting_unknown",
+            "Node '{node}' has no setting '{setting}'",
+            node=node.id,
+            setting=setting[:32],
+        )
+        self._note((*at, "setting"), message)
 
     # ---- problems
 
@@ -437,6 +489,7 @@ def read_description(
     document: Document,
     settings_of: SettingsOf = no_whole_effects,
     context: Mapping[str, object] | None = None,
+    hidden_of: HiddenOf | None = None,
 ) -> Description:
     """Check a document. Raises DescriptionRefused with every problem found, at
     most MAX_PROBLEMS.
@@ -444,8 +497,31 @@ def read_description(
     settings_of checks the effects of LedFx in it: EffectRegistry.settings_of_layer, or
     something stricter. context is that of a pydantic validation: with RUNTIME_CONTEXT
     (ledfx.configuration.fields) the id of a saved color or gradient must be one that
-    exists."""
-    return _Reader(document, settings_of, context).read()
+    exists. hidden_of refuses a dial of a setting that forms don't offer."""
+    return _Reader(document, settings_of, context, hidden_of).read()
+
+
+def hidden_dials(description: Description, hidden_of: HiddenOf) -> list[Dial]:
+    """Those of a setting that forms don't offer."""
+    effects = {node.id: node.effect for node in description.nodes}
+    return [
+        dial
+        for dial in description.dials
+        if (effect := effects[dial.node]) is not None
+        and dial.setting in hidden_of(effect.type)
+    ]
+
+
+def without_dials(
+    description: Description, left_out: Collection[Dial], settings_of: SettingsOf
+) -> Description:
+    sent = _Whole.model_validate(description.document).dials
+    dials = [
+        value
+        for value, dial in zip(sent, description.dials, strict=True)
+        if dial not in left_out
+    ]
+    return read_description({**description.document, "dials": dials}, settings_of)
 
 
 def _palette_ids_of(node: Node) -> Iterator[str]:

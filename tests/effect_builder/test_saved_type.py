@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
-from pydantic import ValidationError
+from pydantic import Field, ValidationError
 
 from ledfx.configuration.fields import (
     PLAIN_COLORS_ONLY,
@@ -139,6 +139,23 @@ def test_a_text_and_its_font() -> None:
         model.model_validate({"text": "Hel\nlo"}, context=runtime)
     [error] = refused.value.errors()
     assert (error["loc"], error["type"]) == (("text",), "one_line")
+
+
+def test_a_setting_inside_an_effect_that_makes_its_own_default() -> None:
+    """As an extension's effect can have."""
+
+    class Config(Effect.Config):
+        words: list[str] = Field(default_factory=list)
+
+    shown = {"type": "mine", "config": {"words": ["one"]}}
+    dial: Json = {"id": "said", "param": "effect", "setting": "words"}
+    document = _document("effect", {"effect": shown}, dial)
+    saved_type = new_saved_type(EFFECT_ID)
+    description = read_description(
+        document, lambda _, sent: Config.model_validate(sent)
+    )
+    become(saved_type, "Mine", description)
+    assert saved_type.config_model()().as_dict()["said"] == ["one"]
 
 
 def test_the_common_settings_are_there_too() -> None:

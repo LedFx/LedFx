@@ -19,9 +19,11 @@ from ledfx.effect_builder.description import (
     Document,
     Problem,
     has_palette_id,
+    hidden_dials,
     palette_ids,
     read_description,
     with_palette_id_replaced,
+    without_dials,
 )
 from ledfx.effect_builder.program import all_pictures, pictures_to_have
 from ledfx.effect_builder.saved_type import (
@@ -311,9 +313,19 @@ class SavedEffects:
                 )
             )
         try:
-            description = read_description(
-                stored.definition, self._ledfx.effects.settings_of_layer
-            )
+            effects = self._ledfx.effects
+            description = read_description(stored.definition, effects.settings_of_layer)
+            # An older LedFx showed them, or a hand wrote them.
+            if dead := hidden_dials(description, effects.hidden_settings_of):
+                description = without_dials(
+                    description, dead, effects.settings_of_layer
+                )
+                _LOGGER.warning(
+                    "Effect %s: left out the dials %s, as forms don't offer them",
+                    Named(stored.name),
+                    ", ".join(dial.id for dial in dead),
+                )
+                stored.definition = dict(description.document)
             self._offer(effect_id, stored.name, description)
         except DescriptionRefused:
             raise

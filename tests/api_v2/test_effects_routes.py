@@ -451,6 +451,47 @@ async def test_a_dials_label_stays_as_it_was_typed(v2_client: Client) -> None:
     assert listed["schema"]["properties"]["glow_level"]["title"] == "Glow Level"
 
 
+async def test_a_virtual_sets_what_an_effect_in_a_layer_shows(
+    v2_client: Client,
+) -> None:
+    shown = {"type": "rainbow", "config": {"blur": 2}}
+    definition: Json = {
+        "version": 1,
+        "nodes": [{"id": "a", "type": "effect", "params": {"effect": shown}}],
+        "output": "a",
+        "dials": [{"id": "soft", "node": "a", "param": "effect", "setting": "blur"}],
+    }
+    saved = await _save(v2_client, definition=definition)
+    assert saved["definition"] == definition
+    on_virtual = f"/api/v2/virtuals/{IDS.bird}/effect"
+    resp = await v2_client.put(on_virtual, json={"type": saved["id"]})
+    assert (await resp.json())["effect"]["config"]["soft"] == 2
+    resp = await v2_client.patch(on_virtual, json={"config": {"soft": 7}})
+    assert (await resp.json())["config"]["soft"] == 7
+    for bad in (11, "a lot"):
+        resp = await v2_client.patch(on_virtual, json={"config": {"soft": bad}})
+        [error] = (await expect_problem(resp, 422, "validation"))["errors"]
+        assert error["loc"][-1] == "soft"
+
+
+@pytest.mark.parametrize("setting", ["blur", "gradient_roll", "advanced"])
+async def test_a_dial_that_forms_would_hide_is_refused(
+    v2_client: Client, setting: str
+) -> None:
+    """Of a matrix effect, blur does nothing in a layer."""
+    shown = {"type": "noise2d", "config": {}}
+    dial = {"id": "it", "node": "a", "param": "effect", "setting": setting}
+    definition: Json = {
+        "version": 1,
+        "nodes": [{"id": "a", "type": "effect", "params": {"effect": shown}}],
+        "output": "a",
+        "dials": [dial],
+    }
+    resp = await v2_client.post(PATH, json={"name": "Mine", "definition": definition})
+    [error] = (await expect_problem(resp, 422, "validation"))["errors"]
+    assert error["loc"] == ["body", "definition", "dials", 0, "setting"]
+
+
 async def test_presets_follow_a_change_of_the_dials(v2_client: Client) -> None:
     effect_id = (await _save(v2_client))["id"]
     presets = f"/api/v2/effects/{effect_id}/presets"

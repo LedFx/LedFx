@@ -69,7 +69,9 @@ def checked(definition: Mapping[str, object], effects: EffectRegistry) -> Descri
             loc=_IN_BODY,
         )
     try:
-        return read_description(definition, settings_of_layer, RUNTIME_CONTEXT)
+        return read_description(
+            definition, settings_of_layer, RUNTIME_CONTEXT, effects.hidden_settings_of
+        )
     except DescriptionRefused as refused:
         raise validation_problem(
             [

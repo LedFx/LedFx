@@ -35,6 +35,7 @@ export interface WireDial {
 	id: string;
 	node: string;
 	param: string;
+	setting?: string;
 	part?: 'from' | 'to';
 	label?: string;
 }
@@ -264,8 +265,8 @@ function read({ nodes, output, dials }: Definition, name: string): Look {
 		],
 		noOutput: output === undefined
 	};
-	const readDial = ({ id, node, param, part: end, label }: WireDial): Dial =>
-		given({ id, node, param, end, label });
+	const readDial = ({ id, node, param, setting, part: end, label }: WireDial): Dial =>
+		given({ id, node, param, setting, end, label });
 	return { name, layers, dials: (dials ?? []).map(readDial), kept };
 }
 
